@@ -96,8 +96,17 @@ function formatDueLabel(value: string): string {
   return `Vence el ${formatDate(value)}`;
 }
 
+// Fecha local (no UTC): con toISOString, en la tarde-noche de México ya
+// marcaría el día siguiente.
 function toDateInputValue(date: Date): string {
-  return date.toISOString().slice(0, 10);
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function today(): string {
+  return toDateInputValue(new Date());
 }
 
 function currentMonthRange(): { start: string; end: string } {
@@ -109,24 +118,25 @@ function currentMonthRange(): { start: string; end: string } {
 
 const PROFITABILITY_RANGE_STORAGE_KEY = 'ridefleet:profitability-range';
 
-function loadStoredProfitabilityRange(): { start: string; end: string } {
-  if (typeof window === 'undefined') return currentMonthRange();
+// Solo se recuerda "Desde": "Hasta" arranca siempre en hoy al entrar o
+// recargar la página.
+function loadStoredProfitabilityStart(): string {
+  const fallback = currentMonthRange().start;
+  if (typeof window === 'undefined') return fallback;
   try {
     const raw = window.localStorage.getItem(PROFITABILITY_RANGE_STORAGE_KEY);
     const parsed = raw ? JSON.parse(raw) : null;
-    if (typeof parsed?.start === 'string' && typeof parsed?.end === 'string') {
-      return { start: parsed.start, end: parsed.end };
-    }
+    if (typeof parsed?.start === 'string') return parsed.start;
   } catch {
     // localStorage corrupto o inaccesible: usar el rango por defecto
   }
-  return currentMonthRange();
+  return fallback;
 }
 
-function storeProfitabilityRange(start: string, end: string): void {
+function storeProfitabilityStart(start: string): void {
   window.localStorage.setItem(
     PROFITABILITY_RANGE_STORAGE_KEY,
-    JSON.stringify({ start, end }),
+    JSON.stringify({ start }),
   );
 }
 
@@ -152,12 +162,8 @@ function DashboardContent() {
     string | null
   >(null);
 
-  const [startDate, setStartDate] = useState(
-    () => loadStoredProfitabilityRange().start,
-  );
-  const [endDate, setEndDate] = useState(
-    () => loadStoredProfitabilityRange().end,
-  );
+  const [startDate, setStartDate] = useState(loadStoredProfitabilityStart);
+  const [endDate, setEndDate] = useState(today);
   const [profitability, setProfitability] = useState<VehicleProfitability[]>([]);
   const [profitabilityLoading, setProfitabilityLoading] = useState(true);
   const [profitabilityError, setProfitabilityError] = useState<string | null>(
@@ -282,7 +288,7 @@ function DashboardContent() {
     event.preventDefault();
     setProfitabilityLoading(true);
     setProfitabilityError(null);
-    storeProfitabilityRange(startDate, endDate);
+    storeProfitabilityStart(startDate);
     getProfitability(startDate, endDate)
       .then(setProfitability)
       .catch((err) => {
@@ -572,35 +578,34 @@ function DashboardContent() {
         <h2 className="mb-3 text-lg font-semibold text-gray-900">
           Rentabilidad por vehículo
         </h2>
-        {/* En móvil las dos fechas van en dos columnas y el botón debajo, a
-            todo el ancho. Dejarlo al `flex-wrap` hacía que en pantallas
-            angostas "Hasta" cayera bajo "Desde" y el botón terminara
-            pegado a un lado, en vez de una fila propia. */}
+        {/* Las fechas tienen ancho fijo y angosto para que "Desde" y "Hasta"
+            quepan lado a lado incluso en móvil; ahí el botón baja a su
+            propia fila, a todo el ancho. */}
         <form
           onSubmit={handleProfitabilitySubmit}
-          className="mb-4 grid grid-cols-2 items-end gap-3 sm:flex sm:flex-wrap"
+          className="mb-4 flex flex-wrap items-end gap-3"
         >
-          <label className="block min-w-0 text-sm font-medium text-gray-700">
+          <label className="block w-36 shrink-0 text-sm font-medium text-gray-700">
             Desde
             <input
               type="date"
               value={startDate}
               onChange={(e) => setStartDate(e.target.value)}
-              className="input mt-1"
+              className="input mt-1 min-w-0 px-2"
             />
           </label>
-          <label className="block min-w-0 text-sm font-medium text-gray-700">
+          <label className="block w-36 shrink-0 text-sm font-medium text-gray-700">
             Hasta
             <input
               type="date"
               value={endDate}
               onChange={(e) => setEndDate(e.target.value)}
-              className="input mt-1"
+              className="input mt-1 min-w-0 px-2"
             />
           </label>
           <button
             type="submit"
-            className="col-span-2 rounded-md bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-800 sm:col-span-1"
+            className="w-full rounded-md bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-800 sm:w-auto"
           >
             Consultar
           </button>
