@@ -13,12 +13,14 @@ import { UpdatePaymentDto } from './dto/update-payment.dto';
 import {
   buildLedger,
   DriverLedger,
+  enumerateBillingWeeks,
+  findBillingWeekForDate,
   getFirstBillingWeek,
   LedgerPayment,
   LedgerWeek,
 } from './ledger.util';
 import { Payment, PaymentDocument } from './schemas/payment.schema';
-import { getTodayUTC, getWeekRange } from './week-range.util';
+import { getTodayUTC } from './week-range.util';
 
 /** Ventana en la que un vencimiento próximo se anuncia como "pendiente". */
 const DUE_SOON_HOURS = 48;
@@ -141,36 +143,39 @@ export class PaymentsService {
     driver: DriverDocument,
     dto: { paymentDate: string; weekStart?: string },
   ): { weekStart: Date; weekEnd: Date } {
+    // Las semanas salen del calendario del conductor y no solo de su día de
+    // pago actual: si se lo cambiaron, las semanas anteriores al cambio
+    // siguen empezando en el día viejo.
     if (!dto.weekStart) {
-      return getWeekRange(new Date(dto.paymentDate), driver.weekStartDay);
+      return findBillingWeekForDate(driver, new Date(dto.paymentDate));
     }
 
     const requested = new Date(dto.weekStart);
-    const range = getWeekRange(requested, driver.weekStartDay);
-    if (range.weekStart.getTime() !== requested.getTime()) {
-      throw new BadRequestException(
-        'La semana indicada no coincide con el día de pago del conductor',
-      );
-    }
-
     const firstWeek = getFirstBillingWeek(driver);
-    if (range.weekStart.getTime() < firstWeek.weekStart.getTime()) {
+    if (requested.getTime() < firstWeek.weekStart.getTime()) {
       throw new BadRequestException(
         'La semana indicada es anterior al inicio del contrato',
       );
     }
 
     // Se permite adelantar una semana: con pago anticipado, pagar la semana
-    // que viene el día antes de que empiece es lo normal.
-    const currentWeek = getWeekRange(getTodayUTC(), driver.weekStartDay);
-    const limit = new Date(currentWeek.weekStart.getTime() + 7 * 86_400_000);
-    if (range.weekStart.getTime() > limit.getTime()) {
+    // que viene el día antes de que empiece es lo normal. Por eso basta con
+    // el calendario hasta hoy, que ya incluye la semana siguiente.
+    const weeks = enumerateBillingWeeks(driver, getTodayUTC());
+    const match = weeks.find(
+      (week) => week.weekStart.getTime() === requested.getTime(),
+    );
+    if (match) return match;
+
+    const last = weeks[weeks.length - 1];
+    if (!last || requested.getTime() > last.weekStart.getTime()) {
       throw new BadRequestException(
         'No se puede registrar un pago de una semana tan adelantada',
       );
     }
-
-    return range;
+    throw new BadRequestException(
+      'La semana indicada no coincide con el día de pago del conductor',
+    );
   }
 
   findByDriver(driverId: string, ownerId: string): Promise<PaymentDocument[]> {

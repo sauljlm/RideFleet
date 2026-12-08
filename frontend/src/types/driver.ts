@@ -12,6 +12,8 @@ export interface Driver {
   contractStartDate: string;
   weeklyAmount: number;
   weekStartDay: number;
+  /** Cambios de día de pago; los administra el backend. */
+  paymentDayChanges?: { previousWeekStartDay: number; effectiveFrom: string }[];
   deposit?: number;
   depositCoversFirstWeek: boolean;
   status: DriverStatus;

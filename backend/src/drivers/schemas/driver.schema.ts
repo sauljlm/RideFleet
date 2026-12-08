@@ -49,6 +49,24 @@ export class Driver {
   @Prop({ required: true, min: 0, max: 6 })
   weekStartDay: number;
 
+  /**
+   * Historial de cambios del día de pago, del más viejo al más nuevo. Las
+   * semanas anteriores a cada cambio se siguen armando con el día de antes
+   * para que sus pagos no queden huérfanos (ver ledger.util). Lo administra
+   * el backend al cambiar `weekStartDay`; no se edita desde la API.
+   */
+  @Prop({
+    type: [
+      {
+        _id: false,
+        previousWeekStartDay: { type: Number, required: true, min: 0, max: 6 },
+        effectiveFrom: { type: Date, required: true },
+      },
+    ],
+    default: [],
+  })
+  paymentDayChanges: { previousWeekStartDay: number; effectiveFrom: Date }[];
+
   @Prop({ min: 0 })
   deposit?: number;
 

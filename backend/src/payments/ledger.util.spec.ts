@@ -1,4 +1,10 @@
-import { buildLedger, LedgerDriver, LedgerPayment } from './ledger.util';
+import {
+  buildLedger,
+  findBillingWeekForDate,
+  LedgerDriver,
+  LedgerPayment,
+  planPaymentDayChange,
+} from './ledger.util';
 
 // La renta se paga POR ADELANTADO: la semana 4→10 se cobra el día 4.
 //
@@ -265,5 +271,121 @@ describe('buildLedger', () => {
     };
     const l = buildLedger(maikol, [], HOY);
     expect(l.weeks[0].weekStart.toISOString().slice(0, 10)).toBe('2026-07-28');
+  });
+});
+
+// Cambio de día de pago: antes rearmaba todo el calendario con el día nuevo,
+// los pagos guardados (con el weekStart del día viejo) quedaban sin semana y
+// el conductor salía con todas las semanas "sin pagar".
+describe('cambio de día de pago', () => {
+  const iso = (d: Date | undefined) => d?.toISOString().slice(0, 10);
+  const fecha = (d: string) => new Date(`${d}T00:00:00.000Z`);
+  const VIERNES = 5;
+
+  // Paga los martes; el domingo 6 de sep se cambia a viernes.
+  function cambiarAViernes(ultimoPago: string | null, hoy = HOY) {
+    const changes = planPaymentDayChange(
+      driver,
+      VIERNES,
+      ultimoPago ? fecha(ultimoPago) : null,
+      hoy,
+    );
+    return { ...driver, weekStartDay: VIERNES, paymentDayChanges: changes };
+  }
+
+  it('mantiene pagadas la semana en curso y las anteriores', () => {
+    const cambiado = cambiarAViernes('2026-09-01');
+    expect(iso(cambiado.paymentDayChanges[0].effectiveFrom)).toBe('2026-09-11');
+
+    const l = buildLedger(cambiado, todasVencidas, HOY);
+    expect(l.weeks.slice(0, 5).map((w) => w.status)).toEqual(
+      Array(5).fill('pagada'),
+    );
+    expect(l.overdueAmount).toBe(0);
+    expect(iso(l.currentWeek?.weekStart)).toBe('2026-09-01');
+    expect(iso(l.nextWeek?.weekStart)).toBe('2026-09-11');
+  });
+
+  it('cobra las semanas siguientes con la misma tarifa en el día nuevo', () => {
+    const cambiado = cambiarAViernes('2026-09-01');
+    const pagos = [...todasVencidas, pago('2026-09-11')];
+    const l = buildLedger(cambiado, pagos, fecha('2026-09-18')); // viernes: se cobra hoy
+    expect(l.weeks.map((w) => iso(w.weekStart))).toEqual([
+      ...W.slice(0, 5),
+      '2026-09-11',
+      '2026-09-18',
+      '2026-09-25',
+    ]);
+    expect(l.weeks[6].weeklyAmount).toBe(SEMANAL);
+    expect(l.overdueAmount).toBe(0);
+    expect(l.currentDueAmount).toBe(SEMANAL);
+    expect(iso(l.weeks[5].weekEnd)).toBe('2026-09-17');
+  });
+
+  it('no cobra los días sueltos entre la semana vieja y la nueva', () => {
+    const cambiado = cambiarAViernes('2026-09-01');
+    const enMedio = fecha('2026-09-09'); // miércoles
+    const l = buildLedger(cambiado, todasVencidas, enMedio);
+    expect(l.overdueAmount).toBe(0);
+    expect(l.currentDueAmount).toBe(0);
+    expect(iso(l.currentWeek?.weekStart)).toBe('2026-09-01');
+    expect(iso(l.nextWeek?.weekStart)).toBe('2026-09-11');
+    // Quien paga en esos días está pagando la primera semana nueva.
+    expect(iso(findBillingWeekForDate(cambiado, enMedio).weekStart)).toBe(
+      '2026-09-11',
+    );
+  });
+
+  it('conserva la deuda de semanas viejas que no se pagaron', () => {
+    const pagos = W.slice(0, 3).map((w) => pago(w));
+    const antes = buildLedger(driver, pagos, HOY);
+    const cambiado = cambiarAViernes('2026-08-18');
+    const l = buildLedger(cambiado, pagos, HOY);
+    expect(l.overdueAmount).toBe(antes.overdueAmount);
+    expect(l.currentDueAmount).toBe(antes.currentDueAmount);
+    expect(l.weeks[3].status).toBe('sin_pagar');
+  });
+
+  it('respeta una semana vieja pagada por adelantado', () => {
+    const cambiado = cambiarAViernes('2026-09-08');
+    expect(iso(cambiado.paymentDayChanges[0].effectiveFrom)).toBe('2026-09-18');
+    const l = buildLedger(
+      cambiado,
+      [...todasVencidas, pago('2026-09-08')],
+      fecha('2026-09-10'),
+    );
+    expect(l.weeks.filter((w) => w.status !== 'por_venir').length).toBe(6);
+    expect(l.weeks.every((w) => w.status !== 'sin_pagar')).toBe(true);
+  });
+
+  it('reemplaza un cambio que todavía no entra en vigor', () => {
+    const cambiado = cambiarAViernes('2026-09-01');
+    const otraVez = planPaymentDayChange(
+      cambiado,
+      3, // miércoles
+      fecha('2026-09-01'),
+      fecha('2026-09-07'),
+    );
+    expect(otraVez).toHaveLength(1);
+    expect(otraVez[0].previousWeekStartDay).toBe(2);
+    expect(iso(otraVez[0].effectiveFrom)).toBe('2026-09-09');
+
+    // Volver al día original descarta el cambio pendiente.
+    expect(
+      planPaymentDayChange(
+        cambiado,
+        2,
+        fecha('2026-09-01'),
+        fecha('2026-09-07'),
+      ),
+    ).toEqual([]);
+  });
+
+  it('no deja historial si el contrato todavía no empezó a cobrarse', () => {
+    const nuevo: LedgerDriver = {
+      ...driver,
+      contractStartDate: fecha('2026-09-20'),
+    };
+    expect(planPaymentDayChange(nuevo, VIERNES, null, HOY)).toEqual([]);
   });
 });

@@ -21,7 +21,8 @@
     "seed:admin": "ts-node -r tsconfig-paths/register scripts/seed-admin.ts",
     "migrate:multi-tenant": "ts-node -r tsconfig-paths/register scripts/migrate-multi-tenant.ts",
     "reconcile:payments": "ts-node -r tsconfig-paths/register scripts/reconcile-payments.ts",
-    "fix:tenant-indexes": "ts-node -r tsconfig-paths/register scripts/fix-tenant-indexes.ts"
+    "fix:tenant-indexes": "ts-node -r tsconfig-paths/register scripts/fix-tenant-indexes.ts",
+    "repair:payment-day": "ts-node -r tsconfig-paths/register scripts/repair-payment-day-changes.ts"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.1",

@@ -6,6 +6,9 @@ import {
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { CloudinaryService } from '../cloudinary/cloudinary.service';
+import { planPaymentDayChange } from '../payments/ledger.util';
+import { Payment, PaymentDocument } from '../payments/schemas/payment.schema';
+import { getTodayUTC } from '../payments/week-range.util';
 import { CreateDriverDto } from './dto/create-driver.dto';
 import { UpdateDriverDto } from './dto/update-driver.dto';
 import { Driver, DriverDocument } from './schemas/driver.schema';
@@ -15,6 +18,8 @@ export class DriversService {
   constructor(
     @InjectModel(Driver.name)
     private readonly driverModel: Model<DriverDocument>,
+    @InjectModel(Payment.name)
+    private readonly paymentModel: Model<PaymentDocument>,
     private readonly cloudinaryService: CloudinaryService,
   ) {}
 
@@ -40,13 +45,57 @@ export class DriversService {
     dto: UpdateDriverDto,
     ownerId: string,
   ): Promise<DriverDocument> {
+    const update: Record<string, unknown> = { ...dto };
+    if (dto.weekStartDay !== undefined) {
+      const current = await this.findOne(id, ownerId);
+      if (dto.weekStartDay !== current.weekStartDay) {
+        update.paymentDayChanges = await this.planPaymentDayChange(
+          current,
+          dto.weekStartDay,
+          ownerId,
+        );
+      }
+    }
+
     const driver = await this.driverModel
-      .findOneAndUpdate({ _id: id, ownerId }, dto, { new: true })
+      .findOneAndUpdate({ _id: id, ownerId }, update, { new: true })
       .exec();
     if (!driver) {
       throw new NotFoundException('Conductor no encontrado');
     }
     return driver;
+  }
+
+  /**
+   * Cambiar el día de pago no puede rearmar todo el calendario con el día
+   * nuevo: los pagos guardados quedarían sin semana y todas saldrían "sin
+   * pagar". Se registra desde qué fecha rige el día nuevo y lo anterior se
+   * queda como estaba.
+   */
+  private async planPaymentDayChange(
+    driver: DriverDocument,
+    newWeekStartDay: number,
+    ownerId: string,
+  ) {
+    const lastPayment = await this.paymentModel
+      .findOne({ driverId: driver._id, ownerId })
+      .sort({ weekStart: -1 })
+      .select('weekStart')
+      .exec();
+    try {
+      return planPaymentDayChange(
+        driver,
+        newWeekStartDay,
+        lastPayment?.weekStart ?? null,
+        getTodayUTC(),
+      );
+    } catch (err) {
+      throw new BadRequestException(
+        err instanceof Error
+          ? err.message
+          : 'No se pudo cambiar el día de pago',
+      );
+    }
   }
 
   async remove(id: string, ownerId: string): Promise<void> {

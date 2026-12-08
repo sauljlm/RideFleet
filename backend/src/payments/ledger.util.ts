@@ -1,4 +1,4 @@
-import { getWeekRange } from './week-range.util';
+import { getWeekRange, WeekRange } from './week-range.util';
 
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -74,11 +74,25 @@ export interface DriverLedger {
   nextWeek: LedgerWeek | null;
 }
 
+/**
+ * Un cambio de día de pago. Las semanas anteriores a `effectiveFrom` se
+ * siguen armando con `previousWeekStartDay`, así que sus pagos no se
+ * desacomodan; desde `effectiveFrom` (que ya cae en el día nuevo) las
+ * semanas arrancan en el día siguiente de la lista, o en el día actual
+ * del conductor si es el último cambio.
+ */
+export interface PaymentDayChange {
+  previousWeekStartDay: number;
+  effectiveFrom: Date;
+}
+
 export interface LedgerDriver {
   contractStartDate: Date;
+  /** Día de pago vigente (el del último tramo). */
   weekStartDay: number;
   weeklyAmount: number;
   depositCoversFirstWeek: boolean;
+  paymentDayChanges?: PaymentDayChange[] | null;
 }
 
 export interface LedgerPayment {
@@ -101,6 +115,191 @@ export interface LedgerPayment {
 
 function addDaysUTC(date: Date, days: number): Date {
   return new Date(date.getTime() + days * ONE_DAY_MS);
+}
+
+function sortedPaymentDayChanges(driver: LedgerDriver): PaymentDayChange[] {
+  return [...(driver.paymentDayChanges ?? [])]
+    .map((change) => {
+      const effectiveFrom = new Date(change.effectiveFrom);
+      effectiveFrom.setUTCHours(0, 0, 0, 0);
+      return {
+        previousWeekStartDay: change.previousWeekStartDay,
+        effectiveFrom,
+      };
+    })
+    .sort((a, b) => a.effectiveFrom.getTime() - b.effectiveFrom.getTime());
+}
+
+/** Día de pago con el que arrancó el contrato, antes de cualquier cambio. */
+export function getInitialWeekStartDay(driver: LedgerDriver): number {
+  const changes = sortedPaymentDayChanges(driver);
+  return changes.length > 0
+    ? changes[0].previousWeekStartDay
+    : driver.weekStartDay;
+}
+
+/**
+ * Enumera las semanas de cobro del conductor desde la primera de su
+ * contrato, respetando los cambios de día de pago: cada pago se guarda con
+ * el `weekStart` de su semana, así que rearmar todo el calendario con el
+ * día nuevo dejaba los pagos viejos sin semana y todas salían "sin pagar".
+ *
+ * Devuelve todas las semanas que empiezan en `today` o antes, más la
+ * siguiente (el próximo vencimiento). Esa siguiente solo se incluye si ya
+ * hay semanas previas o si arranca dentro de los próximos 7 días, para no
+ * anunciar un contrato que empieza mucho más adelante.
+ *
+ * Al cambiar el día, entre el fin de la última semana vieja y la primera
+ * nueva pueden quedar días sueltos: no se cobran, la última semana vieja
+ * conserva sus 7 días y la nueva arranca en `effectiveFrom`.
+ */
+export function enumerateBillingWeeks(
+  driver: LedgerDriver,
+  today: Date,
+): WeekRange[] {
+  const changes = sortedPaymentDayChanges(driver);
+  const starts: Date[] = [];
+  let cursor = getFirstBillingWeek(driver).weekStart;
+
+  for (let i = 0; i < MAX_WEEKS; i += 1) {
+    if (cursor.getTime() > today.getTime()) {
+      const limit = addDaysUTC(today, 7);
+      if (starts.length > 0 || cursor.getTime() <= limit.getTime()) {
+        starts.push(cursor);
+      }
+      break;
+    }
+    starts.push(cursor);
+
+    // Un cambio que entra en vigor antes de que termine la semana que
+    // seguiría con el día viejo (a lo sumo 13 días después) reemplaza a esa
+    // semana: desde ahí se cuenta con el día nuevo.
+    const current = cursor;
+    const change = changes.find(
+      (c) =>
+        c.effectiveFrom.getTime() > current.getTime() &&
+        c.effectiveFrom.getTime() <= addDaysUTC(current, 13).getTime(),
+    );
+    cursor = change ? change.effectiveFrom : addDaysUTC(cursor, 7);
+  }
+
+  return starts.map((weekStart, index) => {
+    const weekEnd = addDaysUTC(weekStart, 6);
+    weekEnd.setUTCHours(23, 59, 59, 999);
+    const next = starts[index + 1];
+    // Si un cambio de día acorta la semana, termina el día antes de la
+    // siguiente en vez de solaparse con ella.
+    if (next && next.getTime() - 1 < weekEnd.getTime()) {
+      return { weekStart, weekEnd: new Date(next.getTime() - 1) };
+    }
+    return { weekStart, weekEnd };
+  });
+}
+
+/**
+ * Calcula la lista de cambios de día de pago que queda al pasar al
+ * conductor a `newWeekStartDay` hoy.
+ *
+ * La semana en curso y todas las anteriores se quedan con el día viejo,
+ * igual que una semana que ya se haya pagado por adelantado: así ningún
+ * pago registrado pierde su semana. La primera semana con el día nuevo es
+ * el primer `newWeekStartDay` desde el día siguiente al fin de esas
+ * semanas; se cobra la misma tarifa y los días sueltos de en medio no se
+ * cobran.
+ *
+ * Si el contrato todavía no empezó a cobrarse y no hay pagos, no hace falta
+ * historial: el calendario se arma directamente con el día nuevo.
+ *
+ * Si el último cambio todavía no entra en vigor, se reemplaza en vez de
+ * apilar otro (o se descarta, si se vuelve al día de antes).
+ */
+export function planPaymentDayChange(
+  driver: LedgerDriver,
+  newWeekStartDay: number,
+  lastPaymentWeekStart: Date | null,
+  today: Date,
+): PaymentDayChange[] {
+  const changes = sortedPaymentDayChanges(driver);
+  let oldWeekStartDay = driver.weekStartDay;
+
+  const pending = changes[changes.length - 1];
+  if (pending && pending.effectiveFrom.getTime() > today.getTime()) {
+    if (
+      lastPaymentWeekStart &&
+      lastPaymentWeekStart.getTime() >= pending.effectiveFrom.getTime()
+    ) {
+      throw new Error(
+        'Ya hay un pago registrado para la primera semana con el día de ' +
+          'pago nuevo. Elimínalo antes de volver a cambiar el día.',
+      );
+    }
+    changes.pop();
+    oldWeekStartDay = pending.previousWeekStartDay;
+  }
+
+  if (newWeekStartDay === oldWeekStartDay) return changes;
+
+  const before: LedgerDriver = {
+    ...driver,
+    weekStartDay: oldWeekStartDay,
+    paymentDayChanges: changes,
+  };
+  const firstWeek = getFirstBillingWeek(before);
+  if (
+    changes.length === 0 &&
+    !lastPaymentWeekStart &&
+    firstWeek.weekStart.getTime() > today.getTime()
+  ) {
+    return changes;
+  }
+
+  const started = enumerateBillingWeeks(before, today).filter(
+    (week) => week.weekStart.getTime() <= today.getTime(),
+  );
+  const currentWeek = started[started.length - 1];
+  let cutover = currentWeek
+    ? addDaysUTC(currentWeek.weekStart, 7)
+    : firstWeek.weekStart;
+  if (lastPaymentWeekStart) {
+    const afterLastPaid = addDaysUTC(lastPaymentWeekStart, 7);
+    afterLastPaid.setUTCHours(0, 0, 0, 0);
+    if (afterLastPaid.getTime() > cutover.getTime()) cutover = afterLastPaid;
+  }
+
+  // getWeekRange da el último `newWeekStartDay` en o antes de la fecha; al
+  // pedirlo 6 días después de `cutover` da el primero en o después.
+  const effectiveFrom = getWeekRange(
+    addDaysUTC(cutover, 6),
+    newWeekStartDay,
+  ).weekStart;
+
+  return [...changes, { previousWeekStartDay: oldWeekStartDay, effectiveFrom }];
+}
+
+/**
+ * Semana de cobro a la que corresponde `date` según el calendario del
+ * conductor. Si cae en los días sueltos de un cambio de día de pago, se
+ * toma la semana siguiente: con renta por adelantado, quien paga en esos
+ * días está pagando la primera semana con el día nuevo.
+ */
+export function findBillingWeekForDate(
+  driver: LedgerDriver,
+  date: Date,
+): WeekRange {
+  const day = new Date(date);
+  day.setUTCHours(0, 0, 0, 0);
+  const weeks = enumerateBillingWeeks(driver, day);
+  const index = weeks.findLastIndex(
+    (week) => week.weekStart.getTime() <= day.getTime(),
+  );
+  if (index === -1) {
+    return getWeekRange(day, getInitialWeekStartDay(driver));
+  }
+  const week = weeks[index];
+  if (day.getTime() > week.weekEnd.getTime() && weeks[index + 1]) {
+    return weeks[index + 1];
+  }
+  return week;
 }
 
 /**
@@ -140,20 +339,15 @@ export function buildLedger(
   }
 
   const firstWeek = getFirstBillingWeek(driver);
-  const currentWeekRange = getWeekRange(today, driver.weekStartDay);
   // Se enumera una semana más allá de la actual: con pago por adelantado la
   // semana en curso ya se cobró al empezar, así que el próximo vencimiento
   // es el arranque de la siguiente.
-  const lastWeekStart = addDaysUTC(currentWeekRange.weekStart, 7);
+  const billingWeeks = enumerateBillingWeeks(driver, today);
 
   const weeks: LedgerWeek[] = [];
   let balance = 0;
-  let cursor = firstWeek.weekStart;
 
-  for (let i = 0; i < MAX_WEEKS; i += 1) {
-    if (cursor.getTime() > lastWeekStart.getTime()) break;
-
-    const { weekEnd } = getWeekRange(cursor, driver.weekStartDay);
+  for (const { weekStart: cursor, weekEnd } of billingWeeks) {
     const dueDate = cursor;
     const isGrace =
       driver.depositCoversFirstWeek &&
@@ -205,8 +399,6 @@ export function buildLedger(
       status,
       paymentId: payment?.id ?? null,
     });
-
-    cursor = addDaysUTC(cursor, 7);
   }
 
   const pastDue = weeks.filter((w) => w.dueDate.getTime() < today.getTime());
@@ -224,6 +416,12 @@ export function buildLedger(
 
   const overdueList = weeks.filter((w) => w.isOverdue);
   const rate = driver.weeklyAmount > 0 ? driver.weeklyAmount : 0;
+  const startedWeeks = weeks.filter(
+    (w) => w.weekStart.getTime() <= today.getTime(),
+  );
+  const upcomingWeek = weeks.find(
+    (w) => w.weekStart.getTime() > today.getTime(),
+  );
 
   return {
     weeks,
@@ -235,13 +433,11 @@ export function buildLedger(
         : 0,
     weeksBehind: rate > 0 ? Math.ceil(overdueAmount / rate) : 0,
     oldestOverdueWeek: overdueList[0] ?? null,
-    currentWeek:
-      weeks.find(
-        (w) => w.weekStart.getTime() === currentWeekRange.weekStart.getTime(),
-      ) ?? null,
-    nextWeek:
-      weeks.find((w) => w.weekStart.getTime() === lastWeekStart.getTime()) ??
-      null,
+    // Tras un cambio de día de pago, "hoy" puede caer en los días sueltos
+    // entre la última semana vieja y la primera nueva: ahí la semana en
+    // curso es la última que ya empezó.
+    currentWeek: startedWeeks[startedWeeks.length - 1] ?? null,
+    nextWeek: upcomingWeek ?? null,
   };
 }
 
@@ -260,9 +456,10 @@ export function getFirstBillingWeek(driver: LedgerDriver): {
 } {
   const contractStart = new Date(driver.contractStartDate);
   contractStart.setUTCHours(0, 0, 0, 0);
-  const containing = getWeekRange(contractStart, driver.weekStartDay);
+  const day = getInitialWeekStartDay(driver);
+  const containing = getWeekRange(contractStart, day);
   if (containing.weekStart.getTime() >= contractStart.getTime()) {
     return containing;
   }
-  return getWeekRange(addDaysUTC(containing.weekStart, 7), driver.weekStartDay);
+  return getWeekRange(addDaysUTC(containing.weekStart, 7), day);
 }

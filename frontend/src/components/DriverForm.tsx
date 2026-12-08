@@ -161,6 +161,14 @@ export function DriverForm({
               </option>
             ))}
           </select>
+          {initialValues &&
+            Number(weekStartDay) !== initialValues.weekStartDay && (
+              <p className="mt-1 text-xs text-gray-500">
+                Las semanas ya pagadas y la semana en curso se mantienen. Desde
+                la próxima semana se cobra el mismo monto los{' '}
+                {weekdayPlural(Number(weekStartDay))}.
+              </p>
+            )}
         </Field>
         <Field label="Depósito de garantía (CRC, opcional)">
           <input
@@ -215,6 +223,12 @@ export function DriverForm({
       </div>
     </form>
   );
+}
+
+/** "los domingos", "los lunes", "los sábados"… */
+function weekdayPlural(day: number): string {
+  const label = WEEKDAY_LABELS[day].toLowerCase();
+  return label.endsWith('s') ? label : `${label}s`;
 }
 
 function Field({
