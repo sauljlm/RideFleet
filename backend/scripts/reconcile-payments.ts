@@ -102,9 +102,15 @@ async function main() {
         (w) => !tomadas.has(w.getTime()) && w.getTime() <= fecha.getTime(),
       );
       const destino =
-        yaEmpezadas[0] ??
-        semanas.find((w) => !tomadas.has(w.getTime())) ??
-        payment.weekStart;
+        yaEmpezadas[0] ?? semanas.find((w) => !tomadas.has(w.getTime()));
+
+      if (!destino) {
+        throw new Error(
+          `${driver.fullName}: hay más pagos que semanas de contrato ` +
+            `(${payments.length} pagos, ${semanas.length} semanas). ` +
+            'Revisá si hay pagos duplicados antes de reconciliar.',
+        );
+      }
 
       tomadas.add(destino.getTime());
       const anterior = iso(payment.weekStart);
@@ -142,7 +148,16 @@ async function main() {
       ledger.weeks.map((w) => [w.weekStart.getTime(), w]),
     );
 
-    for (const payment of payments) {
+    // Se guarda en orden inverso al destino, no en orden cronológico. Todos
+    // los pagos se corren hacia adelante, así que guardando el más nuevo
+    // primero cada casilla ya está libre cuando le toca a la siguiente. Al
+    // revés, mover un pago a la semana que todavía ocupa el pago posterior
+    // choca contra el índice único (driverId, weekStart).
+    const enOrdenDeGuardado = [...payments].sort(
+      (a, b) => b.weekStart.getTime() - a.weekStart.getTime(),
+    );
+
+    for (const payment of enOrdenDeGuardado) {
       const semana = porSemana.get(payment.weekStart.getTime());
       if (!semana) continue;
       payment.previousBalance = semana.previousBalance;
