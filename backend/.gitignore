@@ -2,9 +2,11 @@
 /dist
 /node_modules
 
-# env files
+# env files — including backups/copies (.env.bak, .env.bak.rf, .env.old…),
+# which hold the same secrets. Only the template is versioned.
 .env
-.env.*.local
+.env.*
+!.env.example
 
 # logs
 *.log

@@ -2,3 +2,6 @@
 # del frontend (frontend/src/app/api/backend/[...path]/route.ts) para
 # descubrir el puerto real del backend. No se comparte entre máquinas.
 .dev-backend-port
+
+# macOS Finder metadata
+.DS_Store

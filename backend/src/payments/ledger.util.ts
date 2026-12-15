@@ -239,8 +239,14 @@ export function planPaymentDayChange(
 
   if (newWeekStartDay === oldWeekStartDay) return changes;
 
+  // Fields copied one by one on purpose: the caller (DriversService) passes
+  // a Mongoose document, and spreading a document (`{ ...driver }`) copies
+  // its internals, not its fields — contractStartDate came out undefined and
+  // effectiveFrom became an Invalid Date that Mongoose rejected (CastError).
   const before: LedgerDriver = {
-    ...driver,
+    contractStartDate: driver.contractStartDate,
+    weeklyAmount: driver.weeklyAmount,
+    depositCoversFirstWeek: driver.depositCoversFirstWeek,
     weekStartDay: oldWeekStartDay,
     paymentDayChanges: changes,
   };
