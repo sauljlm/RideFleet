@@ -18,6 +18,7 @@ import {
   type MaintenanceAlert,
   type VehicleProfitability,
 } from '@/types/dashboard';
+import { formatShortDate } from '@/lib/payment-day';
 import { WEEKDAY_LABELS } from '@/types/driver';
 import type { DriverPaymentStatus, DriverStatusLabel } from '@/types/payment';
 
@@ -466,7 +467,24 @@ function DashboardContent() {
                           </span>
                         </Link>
                       </Td>
-                      <Td>{paymentDayLabel(status.nextDueDate)}</Td>
+                      <Td>
+                        {paymentDayLabel(status.nextDueDate)}
+                        {status.upcomingPaymentDay &&
+                          status.nextDueDate <
+                            status.upcomingPaymentDay.effectiveFrom && (
+                            <span className="block text-xs text-gray-500">
+                              {
+                                WEEKDAY_LABELS[
+                                  status.upcomingPaymentDay.weekStartDay
+                                ]
+                              }{' '}
+                              desde el{' '}
+                              {formatShortDate(
+                                status.upcomingPaymentDay.effectiveFrom,
+                              )}
+                            </span>
+                          )}
+                      </Td>
                       <Td>
                         {status.lastPayment
                           ? formatDate(status.lastPayment.paymentDate)

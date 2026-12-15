@@ -9,6 +9,7 @@ import { PaymentSection } from '@/components/PaymentSection';
 import { ApiError } from '@/lib/api';
 import { getAssignmentsByDriver } from '@/lib/assignments';
 import { getDriver } from '@/lib/drivers';
+import { formatShortDate, upcomingPaymentDay } from '@/lib/payment-day';
 import { getPaymentsStatus } from '@/lib/payments';
 import type { Assignment, PopulatedVehicleRef } from '@/types/assignment';
 import {
@@ -28,6 +29,15 @@ function formatCRC(value: number): string {
 
 function paymentDayLabel(weekStartDay: number): string {
   return WEEKDAY_LABELS[weekStartDay];
+}
+
+/** "Martes · desde el 22 dic. (hasta entonces, domingo)" si el cambio aún no rige. */
+function paymentDayText(driver: Driver): string {
+  const upcoming = upcomingPaymentDay(driver);
+  if (!upcoming) return paymentDayLabel(driver.weekStartDay);
+  const since = formatShortDate(upcoming.effectiveFrom);
+  const before = paymentDayLabel(upcoming.previousWeekStartDay).toLowerCase();
+  return `${paymentDayLabel(upcoming.weekStartDay)} · desde el ${since} (hasta entonces, ${before})`;
 }
 
 function StatusBadge({ status }: { status: Driver['status'] }) {
@@ -200,7 +210,7 @@ function DriverDetailContent() {
               />
               <InfoField
                 label="Día de pago"
-                value={paymentDayLabel(driver.weekStartDay)}
+                value={paymentDayText(driver)}
               />
               <InfoField
                 label="Depósito"

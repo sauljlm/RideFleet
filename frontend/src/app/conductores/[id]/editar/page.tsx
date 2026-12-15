@@ -230,7 +230,9 @@ function EditDriverContent() {
           <DriverForm
             initialValues={driver}
             submitLabel="Guardar cambios"
-            onSuccessRedirect={() => `/conductores/${params.id}/editar`}
+            // Al guardar, a la ficha del conductor: redirigir a esta misma
+            // página no navegaba y no había forma de ver que se guardó.
+            onSuccessRedirect={() => `/conductores/${params.id}`}
             onSubmit={(data) => updateDriver(params.id, data)}
           />
 

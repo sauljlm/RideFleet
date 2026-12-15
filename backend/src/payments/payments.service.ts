@@ -61,6 +61,12 @@ export interface DriverPaymentStatus {
     paymentDate: Date;
     amountPaid: number;
   } | null;
+  /**
+   * Cambio de día de pago programado que todavía no rige: el día nuevo y
+   * desde cuándo. Hasta esa fecha se cobra en el día anterior, así que
+   * `nextDueDate` puede caer todavía en el día viejo. null si no hay.
+   */
+  upcomingPaymentDay: { weekStartDay: number; effectiveFrom: Date } | null;
 }
 
 export interface PendingWeek {
@@ -319,6 +325,7 @@ export class PaymentsService {
         ),
         dueSoonAmount,
         nextDueDate,
+        upcomingPaymentDay: this.upcomingPaymentDay(driver, today),
         oldestOverdueWeekStart: ledger.oldestOverdueWeek?.weekStart ?? null,
         currentWeekStart: currentWeek?.weekStart ?? today,
         currentWeekEnd: currentWeek?.weekEnd ?? today,
@@ -355,6 +362,22 @@ export class PaymentsService {
     return ledger.weeks
       .filter((week) => week.paymentId === null && week.status !== 'gracia')
       .map((week) => this.toPendingWeek(week, ledger));
+  }
+
+  /** Último cambio de día de pago si todavía no rige (ver interfaz). */
+  private upcomingPaymentDay(
+    driver: DriverDocument,
+    today: Date,
+  ): DriverPaymentStatus['upcomingPaymentDay'] {
+    const changes = [...(driver.paymentDayChanges ?? [])].sort(
+      (a, b) => a.effectiveFrom.getTime() - b.effectiveFrom.getTime(),
+    );
+    const last = changes[changes.length - 1];
+    if (!last || last.effectiveFrom.getTime() <= today.getTime()) return null;
+    return {
+      weekStartDay: driver.weekStartDay,
+      effectiveFrom: last.effectiveFrom,
+    };
   }
 
   private toPendingWeek(week: LedgerWeek, ledger: DriverLedger): PendingWeek {

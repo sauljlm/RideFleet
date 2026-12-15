@@ -79,6 +79,8 @@ export interface DriverPaymentStatus {
   /** Cuándo es ese cobro. La renta se paga por adelantado, así que es el
    *  primer día de la semana correspondiente. */
   nextDueDate: string;
+  /** Cambio de día de pago programado que aún no rige (o null). */
+  upcomingPaymentDay: { weekStartDay: number; effectiveFrom: string } | null;
   oldestOverdueWeekStart: string | null;
   currentWeekStart: string;
   currentWeekEnd: string;
