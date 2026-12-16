@@ -1,24 +1,39 @@
 'use client';
 
+import { CarFront, Gauge, Pencil, Plus, Trash2, UserRound } from 'lucide-react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { AuthGuard } from '@/components/AuthGuard';
-import { PhotoThumbnail } from '@/components/PhotoThumbnail';
+import { useDialog } from '@/components/ui/Dialog';
+import { Badge, type Tone } from '@/components/ui/Badge';
+import { ButtonLink } from '@/components/ui/Button';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { Plate } from '@/components/ui/Plate';
+import { EmptyState, ErrorText, Skeleton } from '@/components/ui/States';
 import { ApiError } from '@/lib/api';
+import { formatKm } from '@/lib/format';
+import { getDrivers } from '@/lib/drivers';
 import { deleteVehicle, getVehicles } from '@/lib/vehicles';
 import { VEHICLE_STATUS_LABELS, type Vehicle } from '@/types/vehicle';
 
 function VehiclesPageContent() {
+  const { confirm, notify } = useDialog();
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
+  // La lista de vehículos trae solo el id del conductor asignado: los
+  // nombres salen de la lista de conductores.
+  const [driverNames, setDriverNames] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let ignore = false;
 
-    getVehicles()
-      .then((data) => {
-        if (!ignore) setVehicles(data);
+    Promise.all([getVehicles(), getDrivers()])
+      .then(([data, drivers]) => {
+        if (ignore) return;
+        setVehicles(data);
+        setDriverNames(Object.fromEntries(drivers.map((d) => [d._id, d.fullName])));
       })
       .catch((err) => {
         if (!ignore) {
@@ -37,124 +52,138 @@ function VehiclesPageContent() {
   }, []);
 
   async function handleDelete(id: string) {
-    if (!confirm('¿Eliminar este vehículo? Esta acción no se puede deshacer.')) {
-      return;
-    }
+    const vehicle = vehicles.find((v) => v._id === id);
+    const ok = await confirm({
+      title: vehicle ? `¿Eliminar el ${vehicle.brand} ${vehicle.model} (${vehicle.plate})?` : '¿Eliminar este vehículo?',
+      description: 'Se borran sus datos y fotos. Esta acción no se puede deshacer.',
+      confirmLabel: 'Eliminar vehículo',
+      tone: 'danger',
+    });
+    if (!ok) return;
     try {
       await deleteVehicle(id);
       setVehicles((prev) => prev.filter((v) => v._id !== id));
     } catch (err) {
-      alert(
-        err instanceof ApiError ? err.message : 'No se pudo eliminar el vehículo',
-      );
+      await notify({
+        title: 'No se pudo eliminar el vehículo',
+        description: err instanceof ApiError ? err.message : 'Revise la conexión e inténtelo de nuevo.',
+        tone: 'error',
+      });
     }
   }
 
-  return (
-    <main className="mx-auto max-w-5xl px-4 py-8">
-      <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <h1 className="text-2xl font-semibold text-gray-900">Flota de vehículos</h1>
-        <Link
-          href="/vehiculos/nuevo"
-          className="inline-block rounded-md bg-gray-900 px-4 py-2 text-center text-sm font-medium text-white hover:bg-gray-800"
-        >
-          + Nuevo vehículo
-        </Link>
-      </div>
+  const active = vehicles.filter((v) => v.status === 'activo').length;
 
-      {loading && <p className="text-sm text-gray-500">Cargando…</p>}
-      {error && <p className="text-sm text-red-600">{error}</p>}
+  return (
+    <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-10 lg:py-10">
+      <PageHeader
+        title="Flota"
+        description={!loading && vehicles.length > 0 ? `${vehicles.length} vehículos · ${active} activos` : undefined}
+        actions={
+          <ButtonLink href="/vehiculos/nuevo" icon={<Plus aria-hidden className="h-4 w-4" />}>
+            Nuevo vehículo
+          </ButtonLink>
+        }
+      />
+
+      {loading && (
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" role="status">
+          <span className="sr-only">Cargando…</span>
+          {Array.from({ length: 3 }, (_, i) => <Skeleton key={i} className="h-72" />)}
+        </div>
+      )}
+      {error && <ErrorText>{error}</ErrorText>}
 
       {!loading && !error && vehicles.length === 0 && (
-        <p className="text-sm text-gray-500">
-          Todavía no hay vehículos registrados.
-        </p>
+        <EmptyState
+          icon={<CarFront aria-hidden className="h-7 w-7" />}
+          title="Todavía no hay vehículos registrados"
+          description="Agregue el primer carro de la flota para asignarlo a un conductor y llevar sus mantenimientos."
+          action={<ButtonLink href="/vehiculos/nuevo">Nuevo vehículo</ButtonLink>}
+        />
       )}
 
       {!loading && vehicles.length > 0 && (
-        <div className="overflow-x-auto rounded-lg border border-gray-200">
-          <table className="min-w-full divide-y divide-gray-200">
-            <thead className="bg-gray-50">
-              <tr>
-                <Th>Foto</Th>
-                <Th>Marca / Modelo</Th>
-                <Th>Placa</Th>
-                <Th>Año</Th>
-                <Th>Kilometraje</Th>
-                <Th>Estado</Th>
-                <Th>Acciones</Th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-200 bg-white">
-              {vehicles.map((vehicle) => (
-                <tr key={vehicle._id}>
-                  <Td>
-                    <PhotoThumbnail
-                      src={vehicle.photos[0] ?? null}
-                      alt={`${vehicle.brand} ${vehicle.model}`}
-                    />
-                  </Td>
-                  <Td>
-                    <span className="sm:hidden">{vehicle.model}</span>
-                    <span className="hidden sm:inline">
-                      {vehicle.brand} {vehicle.model}
-                    </span>
-                  </Td>
-                  <Td>{vehicle.plate}</Td>
-                  <Td>{vehicle.year}</Td>
-                  <Td>{vehicle.currentMileage.toLocaleString('es-CR')} km</Td>
-                  <Td>
-                    <StatusBadge status={vehicle.status} />
-                  </Td>
-                  <Td>
-                    <div className="flex gap-3">
-                      <Link
-                        href={`/vehiculos/${vehicle._id}/editar`}
-                        className="text-sm font-medium text-gray-700 hover:underline"
-                      >
-                        Editar
-                      </Link>
-                      <button
-                        onClick={() => handleDelete(vehicle._id)}
-                        className="text-sm font-medium text-red-600 hover:underline"
-                      >
-                        Eliminar
-                      </button>
-                    </div>
-                  </Td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {vehicles.map((vehicle) => (
+            <li key={vehicle._id}>
+              <VehicleCard vehicle={vehicle} driverNames={driverNames} onDelete={handleDelete} />
+            </li>
+          ))}
+        </ul>
       )}
     </main>
   );
 }
 
-function Th({ children }: { children: React.ReactNode }) {
-  return (
-    <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">
-      {children}
-    </th>
-  );
-}
+const STATUS_TONES: Record<Vehicle['status'], Tone> = {
+  activo: 'paid',
+  en_mantenimiento: 'service',
+  inactivo: 'neutral',
+  vendido: 'neutral',
+};
 
-function Td({ children }: { children: React.ReactNode }) {
-  return <td className="whitespace-nowrap px-4 py-3 text-sm text-gray-900">{children}</td>;
-}
-
-function StatusBadge({ status }: { status: Vehicle['status'] }) {
-  const colors: Record<Vehicle['status'], string> = {
-    activo: 'bg-green-100 text-green-800',
-    en_mantenimiento: 'bg-yellow-100 text-yellow-800',
-    inactivo: 'bg-gray-100 text-gray-800',
-    vendido: 'bg-red-100 text-red-800',
-  };
+function VehicleCard({ vehicle, driverNames, onDelete }: { vehicle: Vehicle; driverNames: Record<string, string>; onDelete: (id: string) => void }) {
+  const name = `${vehicle.brand} ${vehicle.model}`;
+  const ref = vehicle.currentDriverId;
+  const driverName = !ref ? null : typeof ref === 'string' ? (driverNames[ref] ?? null) : ref.fullName;
+  const photo = vehicle.photos[0];
   return (
-    <span className={`rounded-full px-2 py-1 text-xs font-medium ${colors[status]}`}>
-      {VEHICLE_STATUS_LABELS[status]}
-    </span>
+    <article className="group flex h-full flex-col overflow-hidden rounded-token-lg border border-line bg-surface shadow-token-sm transition-shadow hover:shadow-token-md">
+      <Link href={`/vehiculos/${vehicle._id}/editar`} className={`relative block overflow-hidden bg-surface-sunken ${photo ? 'aspect-[16/9]' : 'aspect-[16/5] sm:aspect-[16/9]'}`}>
+        {photo ? (
+          <Image src={photo} alt={name} fill sizes="(min-width: 1280px) 33vw, (min-width: 640px) 50vw, 100vw" className="object-cover transition-transform duration-500 group-hover:scale-[1.03]" />
+        ) : (
+          <span className="flex h-full items-center justify-center text-line-strong">
+            <CarFront aria-hidden className="h-14 w-14" strokeWidth={1.25} />
+          </span>
+        )}
+        <span className="absolute left-3 top-3">
+          <Badge tone={STATUS_TONES[vehicle.status]}>{VEHICLE_STATUS_LABELS[vehicle.status]}</Badge>
+        </span>
+      </Link>
+      <div className="flex flex-1 flex-col p-4">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h2 className="truncate font-display text-xl font-semibold leading-tight text-ink">{name}</h2>
+            <p className="text-[13px] text-ink-muted">
+              {vehicle.year} · {vehicle.color}
+            </p>
+          </div>
+          <Plate plate={vehicle.plate} />
+        </div>
+        <dl className="mt-4 mb-4 grid grid-cols-2 gap-3 text-sm">
+          <div className="flex items-center gap-2 text-ink-secondary">
+            <Gauge aria-hidden className="h-4 w-4 text-ink-muted" />
+            <dt className="sr-only">Kilometraje</dt>
+            <dd className="tabular">{formatKm(vehicle.currentMileage)}</dd>
+          </div>
+          <div className="flex min-w-0 items-center gap-2 text-ink-secondary">
+            <UserRound aria-hidden className="h-4 w-4 shrink-0 text-ink-muted" />
+            <dt className="sr-only">Conductor</dt>
+            <dd className={driverName ? 'truncate' : 'truncate text-ink-muted'}>{driverName ? driverName.split(' ').slice(0, 2).join(' ') : 'Sin conductor'}</dd>
+          </div>
+        </dl>
+        <div className="mt-auto flex items-center justify-end gap-1 border-t border-line pt-3">
+          <Link
+            href={`/vehiculos/${vehicle._id}/editar`}
+            className="inline-flex h-8 items-center gap-1.5 rounded-token-md px-2.5 text-[13px] font-medium text-ink-secondary hover:bg-surface-hover hover:text-ink"
+          >
+            <Pencil aria-hidden className="h-3.5 w-3.5" />
+            Editar
+          </Link>
+          <button
+            type="button"
+            onClick={() => onDelete(vehicle._id)}
+            aria-label={`Eliminar ${name}`}
+            className="inline-flex h-8 items-center gap-1.5 rounded-token-md px-2.5 text-[13px] font-medium text-ink-secondary hover:bg-overdue-subtle hover:text-overdue"
+          >
+            <Trash2 aria-hidden className="h-3.5 w-3.5" />
+            Eliminar
+          </button>
+        </div>
+      </div>
+    </article>
   );
 }
 

@@ -1,5 +1,11 @@
 'use client';
 
+import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { Badge, type Tone } from './ui/Badge';
+import { Button } from './ui/Button';
+import { useDialog } from './ui/Dialog';
+import { EmptyState, ErrorText, LoadingRows } from './ui/States';
+import { MobileItem, MobileList, TBody, THead, Table, Td as UiTd, Th as UiTh, Tr } from './ui/Table';
 import { FormEvent, useEffect, useState } from 'react';
 import { ApiError } from '@/lib/api';
 import {
@@ -39,6 +45,13 @@ function paymentStatusLabel(payment: Payment): string {
   if (payment.remainingBalance === 0) return 'Pagado completo';
   if (payment.amountPaid > 0) return 'Pago parcial';
   return 'No pagado';
+}
+
+function paymentStatusTone(payment: Payment): Tone {
+  if (payment.forgivenAmount > 0) return 'neutral';
+  if (payment.remainingBalance <= 0) return 'paid';
+  if (payment.amountPaid > 0) return 'partial';
+  return 'overdue';
 }
 
 function weekLabel(week: PendingWeek): string {
@@ -145,14 +158,14 @@ function PaymentEditor({
 
   if (weekOptions.length === 0) {
     return (
-      <div className="rounded-lg border border-gray-300 bg-gray-50 p-4">
-        <p className="text-sm text-gray-700">
+      <div className="rounded-token-lg border border-line-strong bg-surface-sunken p-4">
+        <p className="text-sm text-ink-secondary">
           No hay semanas pendientes de registrar para este conductor.
         </p>
         <button
           type="button"
           onClick={onClose}
-          className="mt-3 rounded-md border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-white"
+          className="mt-3 rounded-token-md border border-line-strong px-4 py-2 text-sm font-medium text-ink-secondary hover:bg-white"
         >
           Cerrar
         </button>
@@ -161,9 +174,9 @@ function PaymentEditor({
   }
 
   return (
-    <div className="rounded-lg border border-gray-300 bg-gray-50 p-4">
+    <div className="rounded-token-lg border border-line-strong bg-surface-sunken p-4">
       <form onSubmit={handleSubmit} className="space-y-3">
-        <label className="block text-sm font-medium text-gray-700">
+        <label className="block text-sm font-medium text-ink-secondary">
           Semana que se paga
           <select
             value={weekStart}
@@ -178,7 +191,7 @@ function PaymentEditor({
           </select>
         </label>
 
-        <p className="text-sm text-gray-700">
+        <p className="text-sm text-ink-secondary">
           Monto adeudado: <strong>{formatCRC(amountDue)}</strong> (
           {formatCRC(selectedWeek?.weeklyAmount ?? weeklyAmount)} semanal
           {(selectedWeek?.previousBalance ?? 0) > 0 &&
@@ -189,7 +202,7 @@ function PaymentEditor({
         </p>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <label className="block text-sm font-medium text-gray-700">
+          <label className="block text-sm font-medium text-ink-secondary">
             Fecha en que se recibió
             <input
               type="date"
@@ -199,7 +212,7 @@ function PaymentEditor({
               className="input mt-1"
             />
           </label>
-          <label className="block text-sm font-medium text-gray-700">
+          <label className="block text-sm font-medium text-ink-secondary">
             Método
             <select
               value={method}
@@ -213,7 +226,7 @@ function PaymentEditor({
               ))}
             </select>
           </label>
-          <label className="block text-sm font-medium text-gray-700">
+          <label className="block text-sm font-medium text-ink-secondary">
             Monto pagado (CRC)
             <input
               type="number"
@@ -226,7 +239,7 @@ function PaymentEditor({
           </label>
         </div>
 
-        <label className="flex items-start gap-2 text-sm text-gray-700">
+        <label className="flex items-start gap-2 text-sm text-ink-secondary">
           <input
             type="checkbox"
             checked={settled}
@@ -235,7 +248,7 @@ function PaymentEditor({
           />
           <span>
             Pago completo
-            <span className="block text-xs text-gray-500">
+            <span className="block text-xs text-ink-muted">
               Da la semana por saldada aunque se haya cobrado menos de lo
               acordado. Para las semanas que negociás con el conductor: el
               faltante queda registrado como condonado y no se le arrastra.
@@ -243,7 +256,7 @@ function PaymentEditor({
           </span>
         </label>
 
-        <p className="text-sm text-gray-500">
+        <p className="text-sm text-ink-muted">
           {forgivenPreview > 0
             ? `Se condonan ${formatCRC(forgivenPreview)} y la semana queda saldada.`
             : remainingPreview > 0
@@ -253,13 +266,13 @@ function PaymentEditor({
                 : 'Queda al día con esta semana.'}
         </p>
 
-        {error && <p className="text-sm text-red-600">{error}</p>}
+        {error && <p className="text-sm text-overdue">{error}</p>}
 
         <div className="flex flex-wrap gap-3">
           <button
             type="submit"
             disabled={saving}
-            className="rounded-md bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-800 disabled:opacity-50"
+            className="rounded-token-md bg-asphalt px-4 py-2 text-sm font-medium text-white hover:bg-asphalt-raised disabled:opacity-50"
           >
             {saving
               ? 'Guardando…'
@@ -270,7 +283,7 @@ function PaymentEditor({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-md border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-white"
+            className="rounded-token-md border border-line-strong px-4 py-2 text-sm font-medium text-ink-secondary hover:bg-white"
           >
             Cancelar
           </button>
@@ -287,6 +300,7 @@ export function PaymentSection({
   driverId: string;
   weeklyAmount: number;
 }) {
+  const { confirm, notify } = useDialog();
   const [payments, setPayments] = useState<Payment[]>([]);
   const [pendingWeeks, setPendingWeeks] = useState<PendingWeek[]>([]);
   const [loading, setLoading] = useState(true);
@@ -328,41 +342,51 @@ export function PaymentSection({
   }
 
   async function handleDelete(id: string) {
-    if (
-      !confirm(
-        '¿Eliminar este pago? Los pagos posteriores de este conductor se recalcularán. Esta acción no se puede deshacer.',
-      )
-    ) {
-      return;
-    }
+    const payment = payments.find((x) => x._id === id);
+    const ok = await confirm({
+      title: '¿Eliminar este pago?',
+      description: (
+        <>
+          {payment && (
+            <p className="mb-2 font-medium text-ink tabular">
+              Semana {formatDate(payment.weekStart)} – {formatDate(payment.weekEnd)} · {formatCRC(payment.amountPaid)}
+            </p>
+          )}
+          <p>Los saldos de las semanas siguientes de este conductor se recalculan. Esta acción no se puede deshacer.</p>
+        </>
+      ),
+      confirmLabel: 'Eliminar pago',
+      tone: 'danger',
+    });
+    if (!ok) return;
     try {
       await deletePayment(id);
       if (editingId === id) setEditingId(null);
       refresh();
     } catch (err) {
-      alert(
-        err instanceof ApiError ? err.message : 'No se pudo eliminar el pago',
-      );
+      await notify({
+        title: 'No se pudo eliminar el pago',
+        description: err instanceof ApiError ? err.message : 'Revise la conexión e inténtelo de nuevo.',
+        tone: 'error',
+      });
     }
   }
 
+  const iconBtn = 'inline-flex h-8 w-8 items-center justify-center rounded-token-md text-ink-secondary transition-colors hover:bg-surface-hover hover:text-ink';
+
   return (
-    <section className="mt-8 border-t border-gray-200 pt-6">
-      <div className="mb-3 flex items-center justify-between">
-        <h2 className="text-lg font-semibold text-gray-900">Pagos</h2>
+    <section className="rounded-token-lg border border-line bg-surface p-5 shadow-token-sm">
+      <div className="mb-4 flex items-center justify-between gap-3">
+        <h2 className="font-display text-lg font-semibold text-ink">Pagos</h2>
         {!showNewForm && (
-          <button
-            type="button"
-            onClick={() => setShowNewForm(true)}
-            className="rounded-md border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
-          >
-            + Nuevo pago
-          </button>
+          <Button size="sm" onClick={() => setShowNewForm(true)} icon={<Plus aria-hidden className="h-4 w-4" />}>
+            Nuevo pago
+          </Button>
         )}
       </div>
 
-      {loading && <p className="text-sm text-gray-500">Cargando…</p>}
-      {error && <p className="text-sm text-red-600">{error}</p>}
+      {loading && <LoadingRows rows={3} />}
+      {error && <ErrorText>{error}</ErrorText>}
 
       {showNewForm && (
         <div className="mb-4">
@@ -377,27 +401,23 @@ export function PaymentSection({
       )}
 
       {!loading && !error && payments.length === 0 && !showNewForm && (
-        <p className="text-sm text-gray-500">
-          Todavía no hay pagos registrados para este conductor.
-        </p>
+        <EmptyState title="Todavía no hay pagos registrados" description="Registre el primer pago semanal de este conductor." />
       )}
 
       {payments.length > 0 && (
-        <div className="overflow-x-auto rounded-lg border border-gray-200">
-          <table className="min-w-full divide-y divide-gray-200">
-            <thead className="bg-gray-50">
-              <tr>
-                <Th>Semana</Th>
-                <Th>Fecha de pago</Th>
-                <Th>Adeudado</Th>
-                <Th>Pagado</Th>
-                <Th>Saldo</Th>
-                <Th>Método</Th>
-                <Th>Estado</Th>
-                <Th>Acciones</Th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-200 bg-white">
+        <>
+          <Table className="hidden lg:block">
+            <THead>
+              <UiTh>Semana</UiTh>
+              <UiTh>Pagó el</UiTh>
+              <UiTh align="right">Adeudado</UiTh>
+              <UiTh align="right">Pagado</UiTh>
+              <UiTh align="right">Saldo</UiTh>
+              <UiTh>Método</UiTh>
+              <UiTh>Estado</UiTh>
+              <UiTh align="right"><span className="sr-only">Acciones</span></UiTh>
+            </THead>
+            <TBody>
               {payments.map((payment) =>
                 editingId === payment._id ? (
                   <tr key={payment._id}>
@@ -413,56 +433,76 @@ export function PaymentSection({
                     </td>
                   </tr>
                 ) : (
-                  <tr key={payment._id}>
-                    <Td>
-                      {formatDate(payment.weekStart)} –{' '}
-                      {formatDate(payment.weekEnd)}
-                    </Td>
-                    <Td>{formatDate(payment.paymentDate)}</Td>
-                    <Td>{formatCRC(payment.amountDue)}</Td>
-                    <Td>{formatCRC(payment.amountPaid)}</Td>
-                    <Td>{formatCRC(payment.remainingBalance)}</Td>
-                    <Td>{PAYMENT_METHOD_LABELS[payment.method]}</Td>
-                    <Td>{paymentStatusLabel(payment)}</Td>
-                    <Td>
-                      <div className="flex gap-3">
-                        <button
-                          onClick={() => setEditingId(payment._id)}
-                          className="text-sm font-medium text-gray-700 hover:underline"
-                        >
-                          Editar
+                  <Tr key={payment._id}>
+                    <UiTd className="whitespace-nowrap tabular">{formatDate(payment.weekStart)} – {formatDate(payment.weekEnd)}</UiTd>
+                    <UiTd className="whitespace-nowrap text-ink-secondary tabular">{formatDate(payment.paymentDate)}</UiTd>
+                    <UiTd align="right" className="tabular">{formatCRC(payment.amountDue)}</UiTd>
+                    <UiTd align="right" className="font-medium tabular">{formatCRC(payment.amountPaid)}</UiTd>
+                    <UiTd align="right" className={`tabular ${payment.remainingBalance > 0 ? 'text-overdue' : payment.remainingBalance < 0 ? 'text-paid' : 'text-ink-muted'}`}>
+                      {formatCRC(payment.remainingBalance)}
+                    </UiTd>
+                    <UiTd className="text-ink-secondary">{PAYMENT_METHOD_LABELS[payment.method]}</UiTd>
+                    <UiTd><Badge tone={paymentStatusTone(payment)}>{paymentStatusLabel(payment)}</Badge></UiTd>
+                    <UiTd align="right">
+                      <div className="flex justify-end gap-0.5">
+                        <button type="button" onClick={() => setEditingId(payment._id)} className={iconBtn} aria-label="Editar pago" title="Editar">
+                          <Pencil aria-hidden className="h-4 w-4" />
                         </button>
-                        <button
-                          onClick={() => handleDelete(payment._id)}
-                          className="text-sm font-medium text-red-600 hover:underline"
-                        >
-                          Eliminar
+                        <button type="button" onClick={() => handleDelete(payment._id)} className={`${iconBtn} hover:bg-overdue-subtle hover:text-overdue`} aria-label="Eliminar pago" title="Eliminar">
+                          <Trash2 aria-hidden className="h-4 w-4" />
                         </button>
                       </div>
-                    </Td>
-                  </tr>
+                    </UiTd>
+                  </Tr>
                 ),
               )}
-            </tbody>
-          </table>
-        </div>
+            </TBody>
+          </Table>
+
+          <MobileList className="lg:hidden">
+            {payments.map((payment) =>
+              editingId === payment._id ? (
+                <MobileItem key={payment._id}>
+                  <PaymentEditor
+                    driverId={driverId}
+                    weeklyAmount={weeklyAmount}
+                    pendingWeeks={pendingWeeks}
+                    initialValues={payment}
+                    onSaved={refresh}
+                    onClose={() => setEditingId(null)}
+                  />
+                </MobileItem>
+              ) : (
+                <MobileItem key={payment._id}>
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <p className="text-[13px] text-ink-muted tabular">Semana {formatDate(payment.weekStart)} – {formatDate(payment.weekEnd)}</p>
+                      <p className="mt-0.5 font-display text-xl font-semibold tabular">{formatCRC(payment.amountPaid)}</p>
+                    </div>
+                    <Badge tone={paymentStatusTone(payment)}>{paymentStatusLabel(payment)}</Badge>
+                  </div>
+                  <div className="mt-3 flex items-center justify-between gap-3 border-t border-line pt-3 text-[13px] text-ink-secondary">
+                    <span className="tabular">
+                      {PAYMENT_METHOD_LABELS[payment.method]} · {formatDate(payment.paymentDate)}
+                      {payment.remainingBalance !== 0 && (
+                        <span className={payment.remainingBalance > 0 ? ' text-overdue' : ' text-paid'}> · saldo {formatCRC(payment.remainingBalance)}</span>
+                      )}
+                    </span>
+                    <div className="flex gap-0.5">
+                      <button type="button" onClick={() => setEditingId(payment._id)} className={iconBtn} aria-label="Editar pago">
+                        <Pencil aria-hidden className="h-4 w-4" />
+                      </button>
+                      <button type="button" onClick={() => handleDelete(payment._id)} className={`${iconBtn} hover:bg-overdue-subtle hover:text-overdue`} aria-label="Eliminar pago">
+                        <Trash2 aria-hidden className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
+                </MobileItem>
+              ),
+            )}
+          </MobileList>
+        </>
       )}
     </section>
-  );
-}
-
-function Th({ children }: { children: React.ReactNode }) {
-  return (
-    <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">
-      {children}
-    </th>
-  );
-}
-
-function Td({ children }: { children: React.ReactNode }) {
-  return (
-    <td className="whitespace-nowrap px-4 py-3 text-sm text-gray-900">
-      {children}
-    </td>
   );
 }

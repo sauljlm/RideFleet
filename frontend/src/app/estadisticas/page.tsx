@@ -150,31 +150,31 @@ function StatisticsContent() {
       <div className="mb-6">
         <Link
           href="/dashboard"
-          className="text-sm text-gray-500 hover:text-gray-900 hover:underline"
+          className="text-sm text-ink-muted hover:text-ink hover:underline"
         >
           ← Volver al dashboard
         </Link>
-        <h1 className="mt-2 text-2xl font-semibold text-gray-900">
+        <h1 className="mt-2 font-display text-[2rem] font-bold leading-none tracking-tight text-ink sm:text-[2.5rem]">
           Estadísticas
         </h1>
-        {stats && <p className="mt-1 text-sm text-gray-500">{rangeLabel}</p>}
+        {stats && <p className="mt-1 text-sm text-ink-muted">{rangeLabel}</p>}
       </div>
 
       {/* Un solo filtro, arriba de todo lo que afecta: las cifras de la
           pantalla siempre corresponden al mismo período y por eso concuerdan
           entre sí. La única excepción está rotulada como tal (la deuda
           vencida, que es de hoy). */}
-      <div className="mb-6 flex w-fit max-w-full flex-wrap rounded-lg border border-gray-200 bg-white p-1">
+      <div className="mb-6 flex w-fit max-w-full flex-wrap rounded-token-lg border border-line bg-white p-1">
         {STATISTICS_RANGES.map((range) => (
           <button
             key={range.label}
             type="button"
             onClick={() => selectRange(range.months)}
             aria-pressed={months === range.months}
-            className={`rounded-md px-3 py-1.5 text-sm font-medium ${
+            className={`rounded-token-md px-3 py-1.5 text-sm font-medium ${
               months === range.months
-                ? 'bg-gray-900 text-white'
-                : 'text-gray-600 hover:bg-gray-50'
+                ? 'bg-asphalt text-white'
+                : 'text-ink-secondary hover:bg-surface-hover'
             }`}
           >
             {range.label}
@@ -182,8 +182,8 @@ function StatisticsContent() {
         ))}
       </div>
 
-      {error && <p className="mb-4 text-sm text-red-600">{error}</p>}
-      {loading && !stats && <p className="text-sm text-gray-500">Cargando…</p>}
+      {error && <p className="mb-4 text-sm text-overdue">{error}</p>}
+      {loading && !stats && <p className="text-sm text-ink-muted">Cargando…</p>}
 
       {stats && totals && (
         // Durante una recarga se mantiene el render anterior atenuado en vez

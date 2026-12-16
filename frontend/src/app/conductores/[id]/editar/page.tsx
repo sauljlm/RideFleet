@@ -1,9 +1,14 @@
 'use client';
 
-import Image from 'next/image';
+import { BackLink } from '@/components/ui/BackLink';
+import { Unlink } from 'lucide-react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { ChangeEvent, useEffect, useState } from 'react';
+import { Button } from '@/components/ui/Button';
+import { PhotoGrid } from '@/components/ui/PhotoGrid';
+import { Plate } from '@/components/ui/Plate';
+import { ErrorText, LoadingRows } from '@/components/ui/States';
 import { AuthGuard } from '@/components/AuthGuard';
 import { DriverForm } from '@/components/DriverForm';
 import { PaymentSection } from '@/components/PaymentSection';
@@ -218,12 +223,13 @@ function EditDriverContent() {
   const availableVehicles = vehicles.filter((v) => !v.currentDriverId);
 
   return (
-    <main className="mx-auto max-w-2xl px-4 py-8">
-      <h1 className="mb-6 text-2xl font-semibold text-gray-900">
+    <main className="mx-auto max-w-3xl px-4 py-8 sm:px-6 lg:px-10 lg:py-10">
+      <BackLink href={`/conductores/${params.id}`}>Ficha del conductor</BackLink>
+      <h1 className="mb-6 font-display text-[2rem] font-bold leading-none tracking-tight text-ink sm:text-[2.5rem]">
         Editar conductor
       </h1>
-      {loading && <p className="text-sm text-gray-500">Cargando…</p>}
-      {error && <p className="text-sm text-red-600">{error}</p>}
+      {loading && <LoadingRows rows={4} />}
+      {error && <ErrorText>{error}</ErrorText>}
 
       {driver && (
         <>
@@ -236,186 +242,119 @@ function EditDriverContent() {
             onSubmit={(data) => updateDriver(params.id, data)}
           />
 
-          <section className="mt-8 border-t border-gray-200 pt-6">
-            <h2 className="mb-3 text-lg font-semibold text-gray-900">
-              Foto del conductor
-            </h2>
-            {driver.photo && (
-              <div className="relative mb-3 w-fit">
-                <Image
-                  src={driver.photo}
-                  alt={driver.fullName}
-                  width={128}
-                  height={128}
-                  className={`h-32 w-32 rounded-md object-cover ${
-                    photoRemoving ? 'opacity-50' : ''
-                  }`}
-                />
-                <button
-                  type="button"
-                  onClick={handleRemovePhoto}
-                  disabled={photoRemoving || photoUploading}
-                  className="absolute -right-2 -top-2 flex h-6 w-6 items-center justify-center rounded-full bg-gray-900 text-xs text-white hover:bg-gray-800 disabled:opacity-50"
-                  aria-label="Eliminar foto"
-                  title="Eliminar foto"
-                >
-                  ×
-                </button>
-              </div>
-            )}
-            <input
-              type="file"
-              accept="image/*"
-              onChange={handlePhotoChange}
-              disabled={photoUploading}
-              className="file-input"
+          <section className="mt-6 rounded-token-lg border border-line bg-surface p-5 shadow-token-sm">
+            <div className="mb-4">
+              <h2 className="font-display text-lg font-semibold text-ink">Foto del conductor</h2>
+              <p className="mt-0.5 text-[13px] text-ink-muted">Se muestra en la lista y en la ficha.</p>
+            </div>
+            <PhotoGrid
+              photos={driver.photo ? [driver.photo] : []}
+              alt={driver.fullName}
+              multiple={false}
+              round
+              addLabel={driver.photo ? 'Cambiar foto' : 'Subir foto'}
+              onAdd={handlePhotoChange}
+              onRemove={() => handleRemovePhoto()}
+              removing={photoRemoving ? driver.photo : null}
+              uploading={photoUploading}
+              error={photoError}
             />
-            {photoUploading && (
-              <p className="mt-2 text-sm text-gray-500">Subiendo foto…</p>
-            )}
-
-            {photoError && (
-              <p className="mt-1 text-sm text-red-600">{photoError}</p>
-            )}
           </section>
 
-          <section className="mt-8 border-t border-gray-200 pt-6">
-            <h2 className="mb-3 text-lg font-semibold text-gray-900">
-              Fotos del contrato
-            </h2>
-            {driver.contractPhotos.length > 0 && (
-              <div className="mb-3 flex flex-wrap gap-3">
-                {driver.contractPhotos.map((url) => (
-                  <a
-                    key={url}
-                    href={url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    <Image
-                      src={url}
-                      alt="Contrato"
-                      width={96}
-                      height={96}
-                      className="h-24 w-24 rounded-md object-cover"
-                    />
-                  </a>
-                ))}
-              </div>
-            )}
-            <input
-              type="file"
-              accept="image/*"
-              multiple
-              onChange={handleContractChange}
-              disabled={contractUploading}
-              className="file-input"
+          <section className="mt-6 rounded-token-lg border border-line bg-surface p-5 shadow-token-sm">
+            <div className="mb-4">
+              <h2 className="font-display text-lg font-semibold text-ink">Fotos del contrato</h2>
+              <p className="mt-0.5 text-[13px] text-ink-muted">Contrato firmado, cédula y comprobante del depósito.</p>
+            </div>
+            <PhotoGrid
+              photos={driver.contractPhotos}
+              alt="Contrato"
+              onAdd={handleContractChange}
+              uploading={contractUploading}
+              error={contractError}
             />
-
-            {contractUploading && (
-              <p className="mt-2 text-sm text-gray-500">Subiendo fotos…</p>
-            )}
-
-            {contractError && (
-              <p className="mt-1 text-sm text-red-600">{contractError}</p>
-            )}
           </section>
 
-          <section className="mt-8 border-t border-gray-200 pt-6">
-            <h2 className="mb-3 text-lg font-semibold text-gray-900">
-              Vehículo asignado
-            </h2>
-            <p className="mb-3 text-sm text-gray-700">
-              {currentVehicle
-                ? `Actual: ${currentVehicle.brand} ${currentVehicle.model} (${currentVehicle.plate})`
-                : 'Este conductor no tiene vehículo asignado.'}
-            </p>
-            <div className="flex flex-wrap gap-3">
-              {availableVehicles.length > 0 && (
+          <section className="mt-6 rounded-token-lg border border-line bg-surface p-5 shadow-token-sm">
+            <div className="mb-4">
+              <h2 className="font-display text-lg font-semibold text-ink">Vehículo asignado</h2>
+            </div>
+            <div className="mb-4 flex items-center gap-3 rounded-token-md bg-surface-sunken p-3">
+              {currentVehicle ? (
                 <>
-                  <select
-                    value={selectedVehicleId}
-                    onChange={(e) => setSelectedVehicleId(e.target.value)}
-                    className="input max-w-xs"
-                  >
-                    <option value="">Selecciona un vehículo…</option>
-                    {availableVehicles.map((vehicle) => (
-                      <option key={vehicle._id} value={vehicle._id}>
-                        {vehicle.brand} {vehicle.model} ({vehicle.plate})
-                      </option>
-                    ))}
-                  </select>
-                  <button
-                    type="button"
-                    onClick={handleAssignVehicle}
-                    disabled={!selectedVehicleId || assigning}
-                    className="rounded-md bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-800 disabled:opacity-50"
-                  >
-                    {assigning ? 'Asignando…' : 'Asignar / reasignar'}
-                  </button>
+                  <Plate plate={currentVehicle.plate} />
+                  <p className="min-w-0 flex-1 truncate font-medium text-ink">
+                    {currentVehicle.brand} {currentVehicle.model}
+                  </p>
+                  <Button variant="secondary" size="sm" onClick={handleUnassignVehicle} disabled={assigning} icon={<Unlink aria-hidden className="h-4 w-4" />}>
+                    {assigning ? 'Quitando…' : 'Quitar'}
+                  </Button>
                 </>
-              )}
-              {currentVehicle && (
-                <button
-                  type="button"
-                  onClick={handleUnassignVehicle}
-                  disabled={assigning}
-                  className="rounded-md border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
-                >
-                  {assigning ? 'Quitando…' : 'Quitar asignación'}
-                </button>
+              ) : (
+                <p className="text-sm text-ink-muted">Este conductor no tiene vehículo asignado.</p>
               )}
             </div>
-            {availableVehicles.length === 0 && (
-              <p className="mt-3 text-sm text-gray-500">
-                No hay vehículos disponibles.{' '}
-                <Link
-                  href="/vehiculos/nuevo"
-                  className="font-medium text-gray-900 hover:underline"
+            {availableVehicles.length > 0 ? (
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <label htmlFor="assign-vehicle" className="sr-only">Vehículo para asignar</label>
+                <select
+                  id="assign-vehicle"
+                  value={selectedVehicleId}
+                  onChange={(e) => setSelectedVehicleId(e.target.value)}
+                  className="input sm:max-w-xs"
                 >
+                  <option value="">Seleccione un vehículo…</option>
+                  {availableVehicles.map((vehicle) => (
+                    <option key={vehicle._id} value={vehicle._id}>
+                      {vehicle.brand} {vehicle.model} ({vehicle.plate})
+                    </option>
+                  ))}
+                </select>
+                <Button onClick={handleAssignVehicle} disabled={!selectedVehicleId || assigning}>
+                  {assigning ? 'Asignando…' : currentVehicle ? 'Reasignar' : 'Asignar'}
+                </Button>
+              </div>
+            ) : (
+              <p className="text-sm text-ink-muted">
+                No hay vehículos libres.{' '}
+                <Link href="/vehiculos/nuevo" className="font-medium text-plate hover:underline">
                   Registrar un vehículo
                 </Link>
               </p>
             )}
-            {assignError && (
-              <p className="mt-2 text-sm text-red-600">{assignError}</p>
-            )}
+            {assignError && <div className="mt-2"><ErrorText>{assignError}</ErrorText></div>}
           </section>
 
-          <section className="mt-8 border-t border-gray-200 pt-6">
-            <h2 className="mb-3 text-lg font-semibold text-gray-900">
-              Historial de vehículos asignados
-            </h2>
-            {assignmentsLoading && (
-              <p className="text-sm text-gray-500">Cargando…</p>
-            )}
+          <section className="mt-6 rounded-token-lg border border-line bg-surface p-5 shadow-token-sm">
+            <div className="mb-4">
+              <h2 className="font-display text-lg font-semibold text-ink">Historial de vehículos</h2>
+            </div>
+            {assignmentsLoading && <LoadingRows rows={2} />}
             {!assignmentsLoading && assignments.length === 0 && (
-              <p className="text-sm text-gray-500">
-                Este conductor no tiene asignaciones registradas.
-              </p>
+              <p className="text-sm text-ink-muted">Este conductor no tiene asignaciones registradas.</p>
             )}
             {!assignmentsLoading && assignments.length > 0 && (
-              <ul className="divide-y divide-gray-200 rounded-lg border border-gray-200">
+              <ul className="divide-y divide-line rounded-token-lg border border-line">
                 {assignments.map((assignment) => {
                   const vehicle =
                     typeof assignment.vehicleId === 'string'
                       ? null
                       : (assignment.vehicleId as PopulatedVehicleRef);
                   return (
-                    <li
-                      key={assignment._id}
-                      className="flex items-center justify-between px-4 py-3 text-sm"
-                    >
-                      <span className="text-gray-900">
-                        {vehicle
-                          ? `${vehicle.brand} ${vehicle.model} (${vehicle.plate})`
-                          : 'Vehículo eliminado'}
+                    <li key={assignment._id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-3 text-sm">
+                      <span className="flex min-w-0 items-center gap-3 text-ink">
+                        {vehicle ? (
+                          <>
+                            <Plate plate={vehicle.plate} size="sm" />
+                            <span className="truncate">{vehicle.brand} {vehicle.model}</span>
+                          </>
+                        ) : (
+                          <span className="text-ink-muted">Vehículo eliminado</span>
+                        )}
                       </span>
-                      <span className="text-gray-500">
+                      <span className="text-[13px] text-ink-muted tabular">
                         {formatDate(assignment.startDate)} —{' '}
-                        {assignment.endDate
-                          ? formatDate(assignment.endDate)
-                          : 'activo'}
+                        {assignment.endDate ? formatDate(assignment.endDate) : <span className="font-medium text-paid">actual</span>}
                       </span>
                     </li>
                   );
@@ -424,7 +363,9 @@ function EditDriverContent() {
             )}
           </section>
 
-          <PaymentSection driverId={params.id} weeklyAmount={driver.weeklyAmount} />
+          <div className="mt-6">
+            <PaymentSection driverId={params.id} weeklyAmount={driver.weeklyAmount} />
+          </div>
         </>
       )}
     </main>

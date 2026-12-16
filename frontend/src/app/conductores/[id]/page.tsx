@@ -1,11 +1,19 @@
 'use client';
 
+import { ArrowLeft, Pencil, Phone } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { AuthGuard } from '@/components/AuthGuard';
+import { DriverStatusBadge } from '@/components/DriverStatusBadge';
 import { PaymentSection } from '@/components/PaymentSection';
+import { Avatar } from '@/components/ui/Avatar';
+import { Badge, type Tone } from '@/components/ui/Badge';
+import { ButtonLink } from '@/components/ui/Button';
+import { InfoItem } from '@/components/ui/Card';
+import { Plate } from '@/components/ui/Plate';
+import { ErrorText, LoadingRows } from '@/components/ui/States';
 import { ApiError } from '@/lib/api';
 import { getAssignmentsByDriver } from '@/lib/assignments';
 import { getDriver } from '@/lib/drivers';
@@ -40,19 +48,10 @@ function paymentDayText(driver: Driver): string {
   return `${paymentDayLabel(upcoming.weekStartDay)} · desde el ${since} (hasta entonces, ${before})`;
 }
 
+const CONTRACT_TONES: Record<Driver['status'], Tone> = { activo: 'paid', inactivo: 'neutral', suspendido: 'overdue' };
+
 function StatusBadge({ status }: { status: Driver['status'] }) {
-  const colors: Record<Driver['status'], string> = {
-    activo: 'bg-green-100 text-green-800',
-    inactivo: 'bg-gray-100 text-gray-800',
-    suspendido: 'bg-red-100 text-red-800',
-  };
-  return (
-    <span
-      className={`rounded-full px-2 py-1 text-xs font-medium ${colors[status]}`}
-    >
-      {DRIVER_STATUS_LABELS[status]}
-    </span>
-  );
+  return <Badge tone={CONTRACT_TONES[status]}>Contrato {DRIVER_STATUS_LABELS[status].toLowerCase()}</Badge>;
 }
 
 function DriverDetailContent() {
@@ -137,231 +136,177 @@ function DriverDetailContent() {
       : null;
 
   return (
-    <main className="mx-auto max-w-3xl px-4 py-8">
-      {loading && <p className="text-sm text-gray-500">Cargando…</p>}
-      {error && <p className="text-sm text-red-600">{error}</p>}
+    <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-10 lg:py-10">
+      <Link href="/conductores" className="mb-5 inline-flex items-center gap-1.5 text-sm font-medium text-ink-secondary hover:text-ink">
+        <ArrowLeft aria-hidden className="h-4 w-4" />
+        Conductores
+      </Link>
+
+      {loading && <LoadingRows rows={4} />}
+      {error && <ErrorText>{error}</ErrorText>}
 
       {driver && (
         <>
-          <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <header className="mb-8 flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-4">
               {driver.photo ? (
-                <Image
-                  src={driver.photo}
-                  alt={driver.fullName}
-                  width={80}
-                  height={80}
-                  className="h-20 w-20 rounded-full object-cover"
-                />
+                <Image src={driver.photo} alt={driver.fullName} width={88} height={88} className="h-[88px] w-[88px] rounded-full object-cover ring-4 ring-surface" />
               ) : (
-                <div className="flex h-20 w-20 items-center justify-center rounded-full bg-gray-200 text-xl font-medium text-gray-500">
-                  {driver.fullName.charAt(0).toUpperCase()}
-                </div>
+                <Avatar name={driver.fullName} size={88} className="text-[28px]" />
               )}
-              <div>
-                <h1 className="text-2xl font-semibold text-gray-900">
-                  {driver.fullName}
-                </h1>
-                <div className="mt-1">
+              <div className="min-w-0">
+                <h1 className="font-display text-[2rem] font-bold leading-none tracking-tight text-ink sm:text-[2.5rem]">{driver.fullName}</h1>
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  {paymentStatus && <DriverStatusBadge status={paymentStatus.status} />}
                   <StatusBadge status={driver.status} />
                 </div>
               </div>
             </div>
-            <div className="flex gap-3">
-              <Link
-                href="/conductores"
-                className="rounded-md border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
-              >
-                Volver
-              </Link>
-              <Link
-                href={`/conductores/${params.id}/editar`}
-                className="rounded-md bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-800"
-              >
+            <div className="flex gap-2">
+              <a href={`tel:${driver.phone.replace(/[^\d+]/g, '')}`} className="inline-flex h-10 items-center gap-2 rounded-token-md border border-line bg-surface px-4 text-sm font-medium text-ink shadow-token-sm hover:bg-surface-hover">
+                <Phone aria-hidden className="h-4 w-4" />
+                Llamar
+              </a>
+              <ButtonLink href={`/conductores/${params.id}/editar`} icon={<Pencil aria-hidden className="h-4 w-4" />}>
                 Editar
-              </Link>
+              </ButtonLink>
             </div>
-          </div>
+          </header>
 
-          <section className="mb-8 rounded-lg border border-gray-200">
-            <h2 className="border-b border-gray-200 bg-gray-50 px-4 py-3 text-sm font-semibold text-gray-900">
-              Datos personales
-            </h2>
-            <dl className="grid grid-cols-1 gap-x-6 gap-y-4 p-4 sm:grid-cols-2">
-              <InfoField label="Cédula" value={driver.idNumber} />
-              <InfoField label="Teléfono" value={driver.phone} />
-              <InfoField label="Correo" value={driver.email || '—'} />
-              <InfoField label="Dirección" value={driver.address || '—'} />
-            </dl>
-          </section>
+          <div className="space-y-6">
+            <div className="grid gap-6 md:grid-cols-2">
+              <Panel title="Datos personales">
+                <dl className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2">
+                  <InfoItem label="Cédula">{driver.idNumber}</InfoItem>
+                  <InfoItem label="Teléfono">{driver.phone}</InfoItem>
+                  <InfoItem label="Correo">{driver.email || '—'}</InfoItem>
+                  <InfoItem label="Dirección">{driver.address || '—'}</InfoItem>
+                </dl>
+              </Panel>
 
-          <section className="mb-8 rounded-lg border border-gray-200">
-            <h2 className="border-b border-gray-200 bg-gray-50 px-4 py-3 text-sm font-semibold text-gray-900">
-              Datos de contrato
-            </h2>
-            <dl className="grid grid-cols-1 gap-x-6 gap-y-4 p-4 sm:grid-cols-2">
-              <InfoField
-                label="Fecha de inicio"
-                value={formatDate(driver.contractStartDate)}
-              />
-              <InfoField
-                label="Monto semanal"
-                value={formatCRC(driver.weeklyAmount)}
-              />
-              <InfoField
-                label="Día de pago"
-                value={paymentDayText(driver)}
-              />
-              <InfoField
-                label="Depósito"
-                value={driver.deposit ? formatCRC(driver.deposit) : '—'}
-              />
-              <InfoField
-                label="¿Depósito cubre primera semana?"
-                value={driver.depositCoversFirstWeek ? 'Sí' : 'No'}
-              />
-            </dl>
-          </section>
+              <Panel title="Datos de contrato">
+                <dl className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2">
+                  <InfoItem label="Fecha de inicio"><span className="tabular">{formatDate(driver.contractStartDate)}</span></InfoItem>
+                  <InfoItem label="Monto semanal"><span className="font-display text-lg font-semibold tabular">{formatCRC(driver.weeklyAmount)}</span></InfoItem>
+                  <InfoItem label="Día de pago">{paymentDayText(driver)}</InfoItem>
+                  <InfoItem label="Depósito"><span className="tabular">{driver.deposit ? formatCRC(driver.deposit) : '—'}</span></InfoItem>
+                  <InfoItem label="¿Depósito cubre primera semana?">{driver.depositCoversFirstWeek ? 'Sí' : 'No'}</InfoItem>
+                </dl>
+              </Panel>
+            </div>
 
-          <section className="mb-8 rounded-lg border border-gray-200">
-            <h2 className="border-b border-gray-200 bg-gray-50 px-4 py-3 text-sm font-semibold text-gray-900">
-              Estado de pago actual
-            </h2>
-            <dl className="grid grid-cols-1 gap-x-6 gap-y-4 p-4 sm:grid-cols-2">
+            <Panel title="Estado de pago actual">
               {paymentStatus ? (
-                <>
-                  <InfoField
-                    label="Estado"
-                    value={
-                      paymentStatus.status === 'atraso'
-                        ? `Atrasado ${paymentStatus.weeksBehind} ${
-                            paymentStatus.weeksBehind === 1
-                              ? 'semana'
-                              : 'semanas'
-                          }`
-                        : paymentStatus.status === 'pendiente'
-                          ? 'Pendiente de cobro'
-                          : 'Al día'
-                    }
-                  />
-                  <InfoField
+                <dl className="grid grid-cols-2 gap-x-6 gap-y-5 lg:grid-cols-4">
+                  <BigStat
                     label="Deuda vencida"
-                    value={
+                    tone={paymentStatus.overdueAmount > 0 ? 'text-overdue' : 'text-ink'}
+                    value={formatCRC(paymentStatus.inGracePeriod ? 0 : paymentStatus.overdueAmount)}
+                    note={
                       paymentStatus.inGracePeriod
-                        ? `${formatCRC(0)} (período de gracia)`
-                        : formatCRC(paymentStatus.overdueAmount)
+                        ? 'Período de gracia'
+                        : paymentStatus.status === 'atraso'
+                          ? `${paymentStatus.weeksBehind} ${paymentStatus.weeksBehind === 1 ? 'semana' : 'semanas'} de atraso`
+                          : paymentStatus.status === 'pendiente'
+                            ? 'Pendiente de cobro'
+                            : 'Al día'
                     }
                   />
-                  <InfoField
-                    label={
-                      paymentStatus.currentBalance < 0
-                        ? 'Saldo a favor'
-                        : 'Saldo total'
-                    }
+                  <BigStat
+                    label={paymentStatus.currentBalance < 0 ? 'Saldo a favor' : 'Saldo total'}
+                    tone={paymentStatus.currentBalance < 0 ? 'text-paid' : 'text-ink'}
                     value={formatCRC(Math.abs(paymentStatus.currentBalance))}
                   />
-                  <InfoField
-                    label="Fecha de último pago"
-                    value={
-                      paymentStatus.lastPayment
-                        ? formatDate(paymentStatus.lastPayment.paymentDate)
-                        : '—'
-                    }
+                  <BigStat
+                    label="Último pago"
+                    value={paymentStatus.lastPayment ? formatDate(paymentStatus.lastPayment.paymentDate) : '—'}
                   />
                   {paymentStatus.forgivenTotal > 0 && (
-                    <InfoField
-                      label="Condonado en semanas negociadas"
-                      value={formatCRC(paymentStatus.forgivenTotal)}
-                    />
+                    <BigStat label="Condonado" value={formatCRC(paymentStatus.forgivenTotal)} note="En semanas negociadas" />
                   )}
-                </>
+                </dl>
               ) : (
-                <p className="text-sm text-gray-500 sm:col-span-2">
-                  No hay seguimiento de pagos para este conductor.
-                </p>
+                <p className="text-sm text-ink-muted">No hay seguimiento de pagos para este conductor.</p>
               )}
-            </dl>
-          </section>
+            </Panel>
 
-          <section className="mb-8 rounded-lg border border-gray-200">
-            <h2 className="border-b border-gray-200 bg-gray-50 px-4 py-3 text-sm font-semibold text-gray-900">
-              Vehículo asignado
-            </h2>
-            <div className="p-4">
-              <p className="mb-3 text-sm text-gray-700">
-                {currentVehicle
-                  ? `Actual: ${currentVehicle.brand} ${currentVehicle.model} (${currentVehicle.plate})`
-                  : 'Este conductor no tiene vehículo asignado.'}
-              </p>
-              {assignmentsLoading && (
-                <p className="text-sm text-gray-500">Cargando historial…</p>
+            <Panel title="Vehículo asignado">
+              {currentVehicle ? (
+                <div className="mb-4 flex flex-wrap items-center gap-4 rounded-token-md bg-surface-sunken p-4">
+                  <Plate plate={currentVehicle.plate} />
+                  <div>
+                    <p className="font-display text-lg font-semibold text-ink">{currentVehicle.brand} {currentVehicle.model}</p>
+                    <p className="text-[13px] text-ink-muted">Asignación actual</p>
+                  </div>
+                </div>
+              ) : (
+                <p className="mb-4 text-sm text-ink-muted">Este conductor no tiene vehículo asignado.</p>
               )}
+              {assignmentsLoading && <LoadingRows rows={1} label="Cargando historial…" />}
               {!assignmentsLoading && assignments.length > 0 && (
-                <ul className="divide-y divide-gray-200 rounded-lg border border-gray-200">
-                  {assignments.map((assignment) => {
-                    const vehicle =
-                      typeof assignment.vehicleId === 'string'
-                        ? null
-                        : (assignment.vehicleId as PopulatedVehicleRef);
-                    return (
-                      <li
-                        key={assignment._id}
-                        className="flex items-center justify-between px-4 py-3 text-sm"
-                      >
-                        <span className="text-gray-900">
-                          {vehicle
-                            ? `${vehicle.brand} ${vehicle.model} (${vehicle.plate})`
-                            : 'Vehículo eliminado'}
-                        </span>
-                        <span className="text-gray-500">
-                          {formatDate(assignment.startDate)} —{' '}
-                          {assignment.endDate
-                            ? formatDate(assignment.endDate)
-                            : 'activo'}
-                        </span>
-                      </li>
-                    );
-                  })}
-                </ul>
+                <>
+                  <h3 className="mb-2 text-[12px] font-medium uppercase tracking-wide text-ink-muted">Historial</h3>
+                  <ul className="divide-y divide-line overflow-hidden rounded-token-md border border-line">
+                    {assignments.map((assignment) => {
+                      const vehicle = typeof assignment.vehicleId === 'string' ? null : (assignment.vehicleId as PopulatedVehicleRef);
+                      return (
+                        <li key={assignment._id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm">
+                          <span className="flex items-center gap-3 text-ink">
+                            {vehicle ? (
+                              <>
+                                <Plate plate={vehicle.plate} size="sm" />
+                                {vehicle.brand} {vehicle.model}
+                              </>
+                            ) : (
+                              <span className="text-ink-muted">Vehículo eliminado</span>
+                            )}
+                          </span>
+                          <span className="text-ink-muted tabular">
+                            {formatDate(assignment.startDate)} — {assignment.endDate ? formatDate(assignment.endDate) : <span className="font-medium text-paid">actual</span>}
+                          </span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </>
               )}
-            </div>
-          </section>
+            </Panel>
 
-          {driver.contractPhotos.length > 0 && (
-            <section className="mb-8 rounded-lg border border-gray-200">
-              <h2 className="border-b border-gray-200 bg-gray-50 px-4 py-3 text-sm font-semibold text-gray-900">
-                Fotos del contrato
-              </h2>
-              <div className="flex flex-wrap gap-3 p-4">
-                {driver.contractPhotos.map((url) => (
-                  <a key={url} href={url} target="_blank" rel="noopener noreferrer">
-                    <Image
-                      src={url}
-                      alt="Contrato"
-                      width={96}
-                      height={96}
-                      className="h-24 w-24 rounded-md object-cover"
-                    />
-                  </a>
-                ))}
-              </div>
-            </section>
-          )}
+            {driver.contractPhotos.length > 0 && (
+              <Panel title="Fotos del contrato">
+                <div className="flex flex-wrap gap-3">
+                  {driver.contractPhotos.map((url) => (
+                    <a key={url} href={url} target="_blank" rel="noopener noreferrer" className="overflow-hidden rounded-token-md border border-line">
+                      <Image src={url} alt="Contrato" width={112} height={112} className="h-28 w-28 object-cover transition-transform hover:scale-105" />
+                    </a>
+                  ))}
+                </div>
+              </Panel>
+            )}
 
-          <PaymentSection driverId={params.id} weeklyAmount={driver.weeklyAmount} />
+            <PaymentSection driverId={params.id} weeklyAmount={driver.weeklyAmount} />
+          </div>
         </>
       )}
     </main>
   );
 }
 
-function InfoField({ label, value }: { label: string; value: string }) {
+function Panel({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="rounded-token-lg border border-line bg-surface p-5 shadow-token-sm">
+      <h2 className="mb-4 font-display text-lg font-semibold text-ink">{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+function BigStat({ label, value, note, tone = 'text-ink' }: { label: string; value: string; note?: string; tone?: string }) {
   return (
     <div>
-      <dt className="text-xs font-medium uppercase tracking-wider text-gray-500">
-        {label}
-      </dt>
-      <dd className="mt-1 text-sm text-gray-900">{value}</dd>
+      <dt className="text-[12px] font-medium uppercase tracking-wide text-ink-muted">{label}</dt>
+      <dd className={`mt-1 font-display text-2xl font-bold leading-tight tabular ${tone}`}>{value}</dd>
+      {note && <dd className="mt-0.5 text-[13px] text-ink-muted">{note}</dd>}
     </div>
   );
 }

@@ -3,9 +3,9 @@ import { Sparkline } from './Sparkline';
 export type StatTone = 'neutral' | 'positive' | 'negative';
 
 const TONE_CLASS: Record<StatTone, string> = {
-  neutral: 'text-gray-900',
-  positive: 'text-green-700',
-  negative: 'text-red-700',
+  neutral: 'text-ink',
+  positive: 'text-paid',
+  negative: 'text-overdue',
 };
 
 /**
@@ -38,17 +38,17 @@ export function StatTile({
     // rejilla. En la cifra principal el bloque del número se centra en el
     // espacio sobrante, así no queda un hueco arriba ni abajo cuando las
     // tarjetas vecinas son más altas.
-    <div className="flex h-full flex-col rounded-xl border border-gray-200 bg-white p-4 sm:p-5">
-      <p className="text-xs font-medium text-gray-500 sm:text-sm">{label}</p>
+    <div className="flex h-full flex-col rounded-token-lg border border-line bg-surface p-4 shadow-token-sm sm:p-5">
+      <p className="text-[12px] font-medium uppercase tracking-[0.1em] text-ink-muted">{label}</p>
       <div className={hero ? 'flex flex-1 flex-col justify-center pt-3' : ''}>
         <p
-          className={`mt-1 font-semibold ${TONE_CLASS[tone]} ${
-            hero ? 'text-3xl sm:text-5xl' : 'text-xl sm:text-2xl'
+          className={`mt-1 font-display font-bold leading-none tabular ${TONE_CLASS[tone]} ${
+            hero ? 'text-4xl sm:text-6xl' : 'text-2xl sm:text-[1.75rem]'
           }`}
         >
           {value}
         </p>
-        {hint && <p className="mt-1.5 text-xs text-gray-500">{hint}</p>}
+        {hint && <p className="mt-1.5 text-xs text-ink-muted">{hint}</p>}
       </div>
       {trend && (
         <div className="mt-3">

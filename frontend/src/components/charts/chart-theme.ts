@@ -6,33 +6,37 @@
  * su color en todas las gráficas de la pantalla, así que un lector que
  * aprendió "ingresos es azul" no se pierde al cambiar de gráfica.
  *
- * La paleta está validada para daltonismo sobre fondo blanco (ΔE CVD ≥ 9 en
- * los pares que se tocan). Los tres colores de serie quedan por debajo de 3:1
- * de contraste contra el blanco, así que ninguna gráfica depende solo del
- * color: todas llevan leyenda, etiquetas directas y una vista de tabla.
+ * Validada para daltonismo sobre fondo blanco (rediseño de dic. 2026,
+ * simulación Machado 2009 de protanopía, deuteranopía y tritanopía): la
+ * menor distancia entre dos colores es ΔE (CIE76) 19,5, sobre el mínimo
+ * de 9. Contraste contra el blanco: ingresos 6,8:1, neto 5,4:1,
+ * mantenimiento 3,2:1 y el cuarto categórico 2,2:1, así que ninguna gráfica
+ * depende solo del color: todas llevan leyenda, etiquetas directas y una
+ * vista de tabla.
  */
+// Alineados con los tokens de globals.css (azul placa, pagado, atraso, neutros fríos).
 export const SERIES = {
-  revenue: '#2a78d6',
+  revenue: '#1f4fd1',
   maintenance: '#eb6834',
-  net: '#1baf7a',
+  net: '#0f7a47',
 } as const;
 
 /** Orden fijo para desgloses categóricos (tipos de mantenimiento, métodos). */
-export const CATEGORICAL = ['#2a78d6', '#eb6834', '#1baf7a', '#eda100'];
+export const CATEGORICAL = ['#1f4fd1', '#eb6834', '#0f7a47', '#eda100'];
 
 /** Reservados para estado, nunca para identidad de una serie. */
 export const STATUS = {
-  good: '#0ca30c',
-  critical: '#d03b3b',
+  good: '#0f7a47',
+  critical: '#c22b2b',
 } as const;
 
 export const CHROME = {
   surface: '#ffffff',
-  grid: '#e1e0d9',
-  axis: '#c3c2b7',
-  muted: '#898781',
-  secondary: '#52514e',
-  primary: '#0b0b0b',
+  grid: '#dde1e6',
+  axis: '#c7cdd4',
+  muted: '#7b8591',
+  secondary: '#4b5563',
+  primary: '#111418',
 } as const;
 
 export interface ChartSeries {
@@ -42,13 +46,15 @@ export interface ChartSeries {
 }
 
 export function formatCRC(value: number): string {
-  return `₡${Math.round(value).toLocaleString('es-CR')}`;
+  // Signo menos tipográfico delante del símbolo: "−₡465 000".
+  const rounded = Math.round(value);
+  return `${rounded < 0 ? '−' : ''}₡${Math.abs(rounded).toLocaleString('es-CR')}`;
 }
 
 /** Para ejes y etiquetas dentro de las marcas, donde no cabe la cifra entera. */
 export function formatCompactCRC(value: number): string {
   const abs = Math.abs(value);
-  const sign = value < 0 ? '-' : '';
+  const sign = value < 0 ? '−' : '';
   if (abs >= 1_000_000) {
     return `${sign}₡${(abs / 1_000_000).toLocaleString('es-CR', {
       maximumFractionDigits: 1,

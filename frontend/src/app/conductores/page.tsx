@@ -1,25 +1,31 @@
 'use client';
 
+import { Eye, Pencil, Plus, Trash2, Users } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { AuthGuard } from '@/components/AuthGuard';
-import { PhotoThumbnail } from '@/components/PhotoThumbnail';
+import { useDialog } from '@/components/ui/Dialog';
+import { DriverStatusBadge } from '@/components/DriverStatusBadge';
+import { Avatar } from '@/components/ui/Avatar';
+import { ButtonLink } from '@/components/ui/Button';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { Plate } from '@/components/ui/Plate';
+import { EmptyState, ErrorText, LoadingRows } from '@/components/ui/States';
+import { MobileItem, MobileList, TBody, THead, Table, Td, Th, Tr } from '@/components/ui/Table';
 import { ApiError } from '@/lib/api';
+import { formatDate, weekdayPlural } from '@/lib/format';
 import { deleteDriver, getDrivers } from '@/lib/drivers';
 import { getPaymentsStatus } from '@/lib/payments';
 import { getVehicles } from '@/lib/vehicles';
 import { WEEKDAY_LABELS, type Driver } from '@/types/driver';
 import type { DriverPaymentStatus } from '@/types/payment';
 
-function formatDate(value: string): string {
-  return new Date(value).toLocaleDateString('es-CR', { timeZone: 'UTC' });
-}
-
 function paymentDayLabel(weekStartDay: number): string {
   return WEEKDAY_LABELS[weekStartDay];
 }
 
 function DriversPageContent() {
+  const { confirm, notify } = useDialog();
   const [drivers, setDrivers] = useState<Driver[]>([]);
   const [paymentStatus, setPaymentStatus] = useState<
     Record<string, DriverPaymentStatus>
@@ -74,121 +80,143 @@ function DriversPageContent() {
   }, []);
 
   async function handleDelete(id: string) {
-    if (!confirm('¿Eliminar este conductor? Esta acción no se puede deshacer.')) {
-      return;
-    }
+    const name = drivers.find((d) => d._id === id)?.fullName ?? 'este conductor';
+    const ok = await confirm({
+      title: `¿Eliminar a ${name}?`,
+      description: 'Se borran sus datos y su ficha. Esta acción no se puede deshacer.',
+      confirmLabel: 'Eliminar conductor',
+      tone: 'danger',
+    });
+    if (!ok) return;
     try {
       await deleteDriver(id);
       setDrivers((prev) => prev.filter((d) => d._id !== id));
     } catch (err) {
-      alert(
-        err instanceof ApiError ? err.message : 'No se pudo eliminar el conductor',
-      );
+      await notify({
+        title: 'No se pudo eliminar el conductor',
+        description: err instanceof ApiError ? err.message : 'Revise la conexión e inténtelo de nuevo.',
+        tone: 'error',
+      });
     }
   }
 
-  return (
-    <main className="mx-auto max-w-6xl px-4 py-8">
-      <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <h1 className="text-2xl font-semibold text-gray-900">Conductores</h1>
-        <Link
-          href="/conductores/nuevo"
-          className="inline-block rounded-md bg-gray-900 px-4 py-2 text-center text-sm font-medium text-white hover:bg-gray-800"
-        >
-          + Nuevo conductor
-        </Link>
-      </div>
+  const activeCount = drivers.filter((d) => d.status === 'activo').length;
 
-      {loading && <p className="text-sm text-gray-500">Cargando…</p>}
-      {error && <p className="text-sm text-red-600">{error}</p>}
+  return (
+    <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-10 lg:py-10">
+      <PageHeader
+        title="Conductores"
+        description={!loading && drivers.length > 0 ? `${drivers.length} registrados · ${activeCount} activos` : undefined}
+        actions={
+          <ButtonLink href="/conductores/nuevo" icon={<Plus aria-hidden className="h-4 w-4" />}>
+            Nuevo conductor
+          </ButtonLink>
+        }
+      />
+
+      {loading && <LoadingRows rows={4} />}
+      {error && <ErrorText>{error}</ErrorText>}
 
       {!loading && !error && drivers.length === 0 && (
-        <p className="text-sm text-gray-500">
-          Todavía no hay conductores registrados.
-        </p>
+        <EmptyState
+          icon={<Users aria-hidden className="h-7 w-7" />}
+          title="Todavía no hay conductores registrados"
+          description="Registre al primer conductor para asignarle un vehículo y llevar sus pagos semanales."
+          action={<ButtonLink href="/conductores/nuevo">Nuevo conductor</ButtonLink>}
+        />
       )}
 
       {!loading && drivers.length > 0 && (
-        <div className="overflow-x-auto rounded-lg border border-gray-200">
-          <table className="min-w-full divide-y divide-gray-200">
-            <thead className="bg-gray-50">
-              <tr>
-                <Th>Conductor</Th>
-                <Th>Día de pago</Th>
-                <Th>Fecha de último pago</Th>
-                <Th>Placa</Th>
-                <Th>Acciones</Th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-200 bg-white">
+        <>
+          <Table className="hidden md:block">
+            <THead>
+              <Th>Conductor</Th>
+              <Th>Día de pago</Th>
+              <Th>Último pago</Th>
+              <Th>Vehículo</Th>
+              <Th align="right">Acciones</Th>
+            </THead>
+            <TBody>
               {drivers.map((driver) => {
                 const status = paymentStatus[driver._id];
                 const plate = plateByDriver[driver._id];
                 return (
-                  <tr key={driver._id}>
+                  <Tr key={driver._id}>
                     <Td>
-                      <Link
-                        href={`/conductores/${driver._id}`}
-                        className="flex items-center gap-3 font-medium text-gray-900 hover:underline"
-                      >
-                        <PhotoThumbnail
-                          src={driver.photo}
-                          alt={driver.fullName}
-                          rounded="full"
-                        />
-                        {driver.fullName}
+                      <Link href={`/conductores/${driver._id}`} className="group flex items-center gap-3">
+                        <Avatar name={driver.fullName} photo={driver.photo} size={36} />
+                        <span>
+                          <span className="block font-medium text-ink group-hover:text-plate">{driver.fullName}</span>
+                          {status ? (
+                            <span className="mt-1 inline-block"><DriverStatusBadge status={status.status} /></span>
+                          ) : (
+                            <span className="text-xs capitalize text-ink-muted">{driver.status}</span>
+                          )}
+                        </span>
                       </Link>
                     </Td>
                     <Td>{paymentDayLabel(driver.weekStartDay)}</Td>
-                    <Td>
-                      {status?.lastPayment
-                        ? formatDate(status.lastPayment.paymentDate)
-                        : '—'}
+                    <Td className="text-ink-secondary tabular">{status?.lastPayment ? formatDate(status.lastPayment.paymentDate) : '—'}</Td>
+                    <Td>{plate ? <Plate plate={plate} size="sm" /> : <span className="text-ink-muted">Sin vehículo</span>}</Td>
+                    <Td align="right">
+                      <RowActions id={driver._id} name={driver.fullName} onDelete={handleDelete} />
                     </Td>
-                    <Td>{plate ?? '—'}</Td>
-                    <Td>
-                      <div className="flex gap-3">
-                        <Link
-                          href={`/conductores/${driver._id}`}
-                          className="text-sm font-medium text-gray-700 hover:underline"
-                        >
-                          Ver
-                        </Link>
-                        <Link
-                          href={`/conductores/${driver._id}/editar`}
-                          className="text-sm font-medium text-gray-700 hover:underline"
-                        >
-                          Editar
-                        </Link>
-                        <button
-                          onClick={() => handleDelete(driver._id)}
-                          className="text-sm font-medium text-red-600 hover:underline"
-                        >
-                          Eliminar
-                        </button>
-                      </div>
-                    </Td>
-                  </tr>
+                  </Tr>
                 );
               })}
-            </tbody>
-          </table>
-        </div>
+            </TBody>
+          </Table>
+
+          <MobileList className="md:hidden">
+            {drivers.map((driver) => {
+              const status = paymentStatus[driver._id];
+              const plate = plateByDriver[driver._id];
+              return (
+                <MobileItem key={driver._id}>
+                  <div className="flex items-start justify-between gap-3">
+                    <Link href={`/conductores/${driver._id}`} className="flex min-w-0 items-center gap-3">
+                      <Avatar name={driver.fullName} photo={driver.photo} size={40} />
+                      <span className="min-w-0">
+                        <span className="block truncate font-medium text-ink">{driver.fullName}</span>
+                        <span className="text-[13px] text-ink-muted">Paga los {weekdayPlural(paymentDayLabel(driver.weekStartDay))}</span>
+                      </span>
+                    </Link>
+                    {status && <DriverStatusBadge status={status.status} />}
+                  </div>
+                  <div className="mt-3 flex items-center justify-between gap-3 border-t border-line pt-3">
+                    <div className="flex items-center gap-3 text-[13px] text-ink-secondary">
+                      {plate ? <Plate plate={plate} size="sm" /> : <span className="text-ink-muted">Sin vehículo</span>}
+                      <span className="tabular">{status?.lastPayment ? `Pagó ${formatDate(status.lastPayment.paymentDate)}` : 'Sin pagos'}</span>
+                    </div>
+                    <RowActions id={driver._id} name={driver.fullName} onDelete={handleDelete} compact />
+                  </div>
+                </MobileItem>
+              );
+            })}
+          </MobileList>
+        </>
       )}
     </main>
   );
 }
 
-function Th({ children }: { children: React.ReactNode }) {
+function RowActions({ id, name, onDelete, compact = false }: { id: string; name: string; onDelete: (id: string) => void; compact?: boolean }) {
+  const btn = 'inline-flex h-8 w-8 items-center justify-center rounded-token-md text-ink-secondary transition-colors hover:bg-surface-hover hover:text-ink';
   return (
-    <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">
-      {children}
-    </th>
+    <div className="flex items-center justify-end gap-0.5">
+      {!compact && (
+        <Link href={`/conductores/${id}`} className={btn} aria-label={`Ver a ${name}`} title="Ver">
+          <Eye aria-hidden className="h-4 w-4" />
+        </Link>
+      )}
+      <Link href={`/conductores/${id}/editar`} className={btn} aria-label={`Editar a ${name}`} title="Editar">
+        <Pencil aria-hidden className="h-4 w-4" />
+      </Link>
+      <button type="button" onClick={() => onDelete(id)} className={`${btn} hover:bg-overdue-subtle hover:text-overdue`} aria-label={`Eliminar a ${name}`} title="Eliminar">
+        <Trash2 aria-hidden className="h-4 w-4" />
+      </button>
+    </div>
   );
-}
-
-function Td({ children }: { children: React.ReactNode }) {
-  return <td className="whitespace-nowrap px-4 py-3 text-sm text-gray-900">{children}</td>;
 }
 
 export default function DriversPage() {

@@ -13,13 +13,13 @@ export function PhotoThumbnail({
   size = 56,
   rounded = 'md',
 }: PhotoThumbnailProps) {
-  const roundedClass = rounded === 'full' ? 'rounded-full' : 'rounded-md';
+  const roundedClass = rounded === 'full' ? 'rounded-full' : 'rounded-token-md';
 
   if (!src) {
     return (
       <div
         style={{ width: size, height: size }}
-        className={`flex shrink-0 items-center justify-center bg-gray-200 text-xs font-medium text-gray-500 ${roundedClass}`}
+        className={`flex shrink-0 items-center justify-center bg-line text-xs font-medium text-ink-muted ${roundedClass}`}
       >
         {alt.charAt(0).toUpperCase()}
       </div>

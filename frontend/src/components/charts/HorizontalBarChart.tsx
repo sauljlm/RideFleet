@@ -40,25 +40,25 @@ export function HorizontalBarChart({
       {rows.map((row) => (
         <li key={row.key}>
           <div className="mb-1.5 flex items-baseline justify-between gap-3">
-            <p className="min-w-0 truncate text-sm font-medium text-gray-900">
+            <p className="min-w-0 truncate text-sm font-medium text-ink">
               <span className="sm:hidden">{row.shortLabel ?? row.label}</span>
               <span className="hidden sm:inline">{row.label}</span>
               {row.sublabel && (
-                <span className="ml-2 text-xs font-normal text-gray-500">
+                <span className="ml-2 text-xs font-normal text-ink-muted">
                   {row.sublabel}
                 </span>
               )}
             </p>
             {row.trailing && (
-              <p className="shrink-0 text-xs text-gray-500">
+              <p className="shrink-0 text-xs text-ink-muted">
                 {row.trailing.label}{' '}
                 <span
                   className={`text-sm font-semibold tabular-nums ${
                     row.trailing.tone === 'negative'
-                      ? 'text-red-700'
+                      ? 'text-overdue'
                       : row.trailing.tone === 'positive'
-                        ? 'text-green-700'
-                        : 'text-gray-900'
+                        ? 'text-paid'
+                        : 'text-ink'
                   }`}
                 >
                   {row.trailing.value}
@@ -72,7 +72,7 @@ export function HorizontalBarChart({
           <div className="space-y-0.5">
             {row.bars.map((bar) => (
               <div key={bar.seriesKey} className="flex items-center gap-3">
-                <div className="h-2.5 min-w-0 flex-1 rounded-sm bg-gray-100">
+                <div className="h-2.5 min-w-0 flex-1 rounded-sm bg-neutral-subtle">
                   <div
                     className="h-2.5 rounded-r-[4px]"
                     style={{
@@ -82,7 +82,7 @@ export function HorizontalBarChart({
                     title={`${nameOf(bar.seriesKey)}: ${formatCRC(bar.value)}`}
                   />
                 </div>
-                <span className="w-24 shrink-0 text-right text-xs tabular-nums text-gray-600">
+                <span className="w-24 shrink-0 text-right text-xs tabular-nums text-ink-secondary">
                   {formatCRC(bar.value)}
                 </span>
               </div>

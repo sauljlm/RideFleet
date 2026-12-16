@@ -41,10 +41,10 @@ export function ChartTooltip({
     <div
       role="status"
       aria-live="polite"
-      className="pointer-events-none absolute z-10 rounded-lg border border-gray-200 bg-white px-3 py-2 shadow-lg"
+      className="pointer-events-none absolute z-10 rounded-token-lg border border-line bg-surface px-3 py-2 shadow-token-lg"
       style={{ left, top: state.y, width: TOOLTIP_WIDTH }}
     >
-      <p className="mb-1.5 text-xs font-medium text-gray-500">{state.title}</p>
+      <p className="mb-1.5 text-xs font-medium text-ink-muted">{state.title}</p>
       <ul className="space-y-1">
         {state.rows.map((row) => (
           <li key={row.name} className="flex items-baseline gap-2">
@@ -55,10 +55,10 @@ export function ChartTooltip({
                 backgroundColor: row.muted ? CHROME.axis : row.color,
               }}
             />
-            <span className="min-w-0 flex-1 truncate text-xs text-gray-500">
+            <span className="min-w-0 flex-1 truncate text-xs text-ink-muted">
               {row.name}
             </span>
-            <span className="text-sm font-semibold tabular-nums text-gray-900">
+            <span className="text-sm font-semibold tabular-nums text-ink">
               {row.value}
             </span>
           </li>

@@ -126,20 +126,20 @@ export function DonutChart({
               style={{ backgroundColor: arc.slice.color }}
             />
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm text-gray-900">
+              <span className="block truncate text-sm text-ink">
                 {arc.slice.name}
               </span>
               {arc.slice.detail && (
-                <span className="block text-xs text-gray-500">
+                <span className="block text-xs text-ink-muted">
                   {arc.slice.detail}
                 </span>
               )}
             </span>
             <span className="shrink-0 text-right">
-              <span className="block text-sm font-semibold tabular-nums text-gray-900">
+              <span className="block text-sm font-semibold tabular-nums text-ink">
                 {formatCRC(arc.slice.value)}
               </span>
-              <span className="block text-xs tabular-nums text-gray-500">
+              <span className="block text-xs tabular-nums text-ink-muted">
                 {Math.round(arc.share * 100)}%
               </span>
             </span>

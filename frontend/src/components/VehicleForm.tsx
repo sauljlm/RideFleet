@@ -70,7 +70,7 @@ export function VehicleForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
+    <form onSubmit={handleSubmit} className="space-y-4 rounded-token-lg border border-line bg-surface p-5 shadow-token-sm sm:p-6">
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field label="Marca">
           <input
@@ -138,20 +138,20 @@ export function VehicleForm({
         </Field>
       </div>
 
-      {error && <p className="text-sm text-red-600">{error}</p>}
+      {error && <p className="text-sm text-overdue">{error}</p>}
 
       <div className="flex flex-wrap gap-3">
         <button
           type="submit"
           disabled={loading}
-          className="rounded-md bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-800 disabled:opacity-50"
+          className="rounded-token-md bg-asphalt px-4 py-2 text-sm font-medium text-white hover:bg-asphalt-raised disabled:opacity-50"
         >
           {loading ? 'Guardando…' : submitLabel}
         </button>
         <button
           type="button"
           onClick={() => router.push('/vehiculos')}
-          className="rounded-md border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+          className="rounded-token-md border border-line-strong px-4 py-2 text-sm font-medium text-ink-secondary hover:bg-surface-hover"
         >
           Cancelar
         </button>
@@ -168,7 +168,7 @@ function Field({
   children: React.ReactNode;
 }) {
   return (
-    <label className="block text-sm font-medium text-gray-700">
+    <label className="block text-sm font-medium text-ink-secondary">
       {label}
       <div className="mt-1">{children}</div>
     </label>

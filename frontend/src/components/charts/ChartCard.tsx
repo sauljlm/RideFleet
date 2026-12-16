@@ -40,12 +40,12 @@ export function ChartCard({
   const tableId = useId();
 
   return (
-    <section className="rounded-xl border border-gray-200 bg-white p-4 sm:p-5">
+    <section className="rounded-token-lg border border-line bg-surface p-4 shadow-token-sm sm:p-5">
       <div className="mb-4 flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
         <div>
-          <h2 className="text-sm font-semibold text-gray-900">{title}</h2>
+          <h2 className="font-display text-lg font-semibold text-ink">{title}</h2>
           {subtitle && (
-            <p className="mt-0.5 text-xs text-gray-500">{subtitle}</p>
+            <p className="mt-0.5 text-xs text-ink-muted">{subtitle}</p>
           )}
         </div>
         {/* Con una sola serie el título ya dice qué se grafica: una leyenda
@@ -55,7 +55,7 @@ export function ChartCard({
             {series.map((item) => (
               <li
                 key={item.key}
-                className="flex items-center gap-2 text-xs text-gray-600"
+                className="flex items-center gap-2 text-xs text-ink-secondary"
               >
                 <span
                   aria-hidden
@@ -74,19 +74,19 @@ export function ChartCard({
       </div>
 
       {isEmpty ? (
-        <p className="py-10 text-center text-sm text-gray-500">{emptyMessage}</p>
+        <p className="py-10 text-center text-sm text-ink-muted">{emptyMessage}</p>
       ) : (
         children
       )}
 
       {table && !isEmpty && (
-        <div className="mt-4 border-t border-gray-100 pt-3">
+        <div className="mt-4 border-t border-line pt-3">
           <button
             type="button"
             onClick={() => setShowTable((v) => !v)}
             aria-expanded={showTable}
             aria-controls={tableId}
-            className="text-xs font-medium text-gray-500 hover:text-gray-900 hover:underline"
+            className="text-xs font-medium text-ink-muted hover:text-ink hover:underline"
           >
             {showTable ? 'Ocultar tabla' : 'Ver tabla'}
           </button>
@@ -94,12 +94,12 @@ export function ChartCard({
             <div id={tableId} className="mt-3 overflow-x-auto">
               <table className="min-w-full text-sm">
                 <thead>
-                  <tr className="border-b border-gray-200">
+                  <tr className="border-b border-line">
                     {table.columns.map((column, index) => (
                       <th
                         key={column}
                         scope="col"
-                        className={`py-2 text-xs font-medium uppercase tracking-wider text-gray-500 ${
+                        className={`py-2 text-xs font-medium uppercase tracking-wider text-ink-muted ${
                           index === 0 ? 'pr-4 text-left' : 'px-4 text-right'
                         }`}
                       >
@@ -108,13 +108,13 @@ export function ChartCard({
                     ))}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-100">
+                <tbody className="divide-y divide-line">
                   {table.rows.map((row) => (
                     <tr key={row[0]}>
                       {row.map((cell, index) => (
                         <td
                           key={table.columns[index]}
-                          className={`py-2 text-gray-900 ${
+                          className={`py-2 text-ink ${
                             index === 0
                               ? 'pr-4 text-left'
                               : 'px-4 text-right tabular-nums'

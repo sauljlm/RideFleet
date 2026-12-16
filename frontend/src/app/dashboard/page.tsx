@@ -1,9 +1,18 @@
 'use client';
 
+import { ArrowDownRight, ArrowRight, ArrowUpRight, CalendarRange, CarFront, CheckCircle2, Users, Wrench } from 'lucide-react';
 import Link from 'next/link';
-import { FormEvent, useEffect, useState } from 'react';
+import { FormEvent, useEffect, useState, type ReactNode } from 'react';
 import { AuthGuard } from '@/components/AuthGuard';
 import { PhotoThumbnail } from '@/components/PhotoThumbnail';
+import { Avatar } from '@/components/ui/Avatar';
+import { Badge, type Tone } from '@/components/ui/Badge';
+import { Button, ButtonLink } from '@/components/ui/Button';
+import { Section } from '@/components/ui/Card';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { Plate } from '@/components/ui/Plate';
+import { EmptyState, ErrorText, LoadingRows, Skeleton } from '@/components/ui/States';
+import { MobileItem, MobileList, TBody, THead, Table, Td, Th, Tr } from '@/components/ui/Table';
 import { ApiError } from '@/lib/api';
 import {
   getDashboardSummary,
@@ -34,10 +43,10 @@ const DRIVER_STATUS_LABELS: Record<DriverStatusLabel, string> = {
   atraso: 'Atraso',
 };
 
-const DRIVER_STATUS_COLORS: Record<DriverStatusLabel, string> = {
-  'al-dia': 'bg-green-100 text-green-800',
-  pendiente: 'bg-yellow-100 text-yellow-800',
-  atraso: 'bg-red-100 text-red-800',
+const DRIVER_STATUS_TONES: Record<DriverStatusLabel, Tone> = {
+  'al-dia': 'paid',
+  pendiente: 'pending',
+  atraso: 'overdue',
 };
 
 // El estado lo calcula el backend a partir del ledger del conductor. Antes se
@@ -58,7 +67,8 @@ function formatDate(value: string): string {
 }
 
 function formatCRC(value: number): string {
-  return `₡${value.toLocaleString('es-CR')}`;
+  // Signo menos tipográfico delante del símbolo: "−₡465 000", no "₡-465 000".
+  return `${value < 0 ? '−' : ''}₡${Math.abs(value).toLocaleString('es-CR')}`;
 }
 
 /**
@@ -307,421 +317,403 @@ function DashboardContent() {
       DRIVER_STATUS_ORDER[a.status] - DRIVER_STATUS_ORDER[b.status],
   );
 
+  const overdueTotal = driverStatuses.reduce((total, s) => total + s.overdueAmount, 0);
+  const driversBehind = driverStatuses.filter((s) => s.status === 'atraso').length;
+
   return (
-    <main className="mx-auto max-w-6xl px-4 py-8">
-      <div className="mb-6 flex items-center justify-between">
-        <h1 className="text-2xl font-semibold text-gray-900">Dashboard</h1>
-      </div>
+    <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-10 lg:py-10">
+      <PageHeader
+        title="Dashboard"
+        description={new Intl.DateTimeFormat('es-CR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'America/Costa_Rica' }).format(new Date())}
+        actions={
+          <ButtonLink href="/estadisticas" variant="secondary" icon={<ArrowRight aria-hidden className="h-4 w-4" />}>
+            Ver estadísticas
+          </ButtonLink>
+        }
+      />
 
-      {summaryError && <p className="mb-4 text-sm text-red-600">{summaryError}</p>}
+      {summaryError && <div className="mb-4"><ErrorText>{summaryError}</ErrorText></div>}
 
-      <div className="mb-3 grid grid-cols-2 gap-3 sm:gap-4">
-        <SummaryCard
-          label="Ingresos de la semana"
-          value={summary ? formatCRC(summary.weekRevenue) : undefined}
-        />
-        <SummaryCard
+      {/* Lo primero que decide el día: cuánto se debe hoy. */}
+      <div className="mb-10 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-[1.35fr_1fr_1fr]">
+        <div className="col-span-2 rounded-token-lg bg-asphalt p-5 text-white shadow-token-md lg:col-span-1">
+          <p className="text-[12px] font-medium uppercase tracking-[0.12em] text-asphalt-muted">Deuda vencida hoy</p>
+          {driverStatusesLoading ? (
+            <Skeleton className="mt-3 h-10 w-40 bg-asphalt-raised" />
+          ) : (
+            <p className="mt-2 font-display text-[2.75rem] font-bold leading-none tabular">
+              {formatCRC(overdueTotal)}
+            </p>
+          )}
+          <p className="mt-3 flex items-center gap-2 text-sm text-asphalt-ink">
+            {driversBehind > 0 ? (
+              <>
+                <span className="inline-block h-2 w-2 rounded-full bg-overdue" aria-hidden />
+                {driversBehind} {driversBehind === 1 ? 'conductor atrasado' : 'conductores atrasados'}
+              </>
+            ) : (
+              <>
+                <CheckCircle2 aria-hidden className="h-4 w-4 text-paid" />
+                Todos los conductores al día
+              </>
+            )}
+          </p>
+        </div>
+        <KpiCard label="Ingresos de la semana" value={summary ? formatCRC(summary.weekRevenue) : undefined} context="Semana de lunes a domingo" />
+        <KpiCard
           label="Ingresos del mes"
           value={summary ? formatCRC(summary.monthRevenue) : undefined}
+          context={new Intl.DateTimeFormat('es-CR', { month: 'long', year: 'numeric', timeZone: 'America/Costa_Rica' }).format(new Date())}
         />
       </div>
 
-      <div className="mb-8">
-        <Link
-          href="/estadisticas"
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-gray-700 hover:text-gray-900 hover:underline"
-        >
-          Ver estadísticas
-          <span aria-hidden>→</span>
-        </Link>
-      </div>
-
-      <section className="mb-8">
-        <h2 className="mb-3 text-lg font-semibold text-gray-900">
-          Cobros pendientes (atrasados y por vencer)
-        </h2>
-        {upcomingPaymentsLoading && (
-          <p className="text-sm text-gray-500">Cargando…</p>
-        )}
-        {upcomingPaymentsError && (
-          <p className="text-sm text-red-600">{upcomingPaymentsError}</p>
-        )}
-        {!upcomingPaymentsLoading &&
-          !upcomingPaymentsError &&
-          upcomingPayments.length === 0 && (
-            <p className="text-sm text-gray-500">
-              Ningún conductor está atrasado ni tiene un pago por vencer en las próximas 48 horas.
-            </p>
+      <div className="space-y-10">
+        <Section title="Cobros pendientes" description="Atrasados y por vencer en las próximas 48 horas">
+          {upcomingPaymentsLoading && <LoadingRows rows={2} />}
+          {upcomingPaymentsError && <ErrorText>{upcomingPaymentsError}</ErrorText>}
+          {!upcomingPaymentsLoading && !upcomingPaymentsError && upcomingPayments.length === 0 && (
+            <EmptyState
+              icon={<CheckCircle2 aria-hidden className="h-7 w-7 text-paid" />}
+              title="Nada por cobrar ahora"
+              description="Ningún conductor está atrasado ni tiene un pago por vencer en las próximas 48 horas."
+            />
           )}
-        {upcomingPayments.length > 0 && (
-          <div className="overflow-x-auto rounded-lg border border-gray-200">
-            <table className="min-w-full divide-y divide-gray-200">
-              <thead className="bg-gray-50">
-                <tr>
+          {upcomingPayments.length > 0 && (
+            <>
+              <Table className="hidden md:block">
+                <THead>
                   <Th>Conductor</Th>
                   <Th>Vencimiento</Th>
-                  <Th>Monto a pagar</Th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-200 bg-white">
+                  <Th align="right">Monto a pagar</Th>
+                </THead>
+                <TBody>
+                  {upcomingPayments.map((status) => (
+                    <Tr key={status.driverId}>
+                      <Td>
+                        <DriverLink id={status.driverId} name={status.fullName} photo={status.photo} edit />
+                      </Td>
+                      <Td>
+                        <DueBadge status={status} />
+                      </Td>
+                      <Td align="right" className="font-display text-lg font-semibold tabular">
+                        {formatCRC(status.status === 'atraso' ? status.overdueAmount : status.dueSoonAmount)}
+                      </Td>
+                    </Tr>
+                  ))}
+                </TBody>
+              </Table>
+              <MobileList className="md:hidden">
                 {upcomingPayments.map((status) => (
-                  <tr key={status.driverId}>
-                    <Td>
-                      <Link
-                        href={`/conductores/${status.driverId}/editar`}
-                        className="flex items-center gap-3 font-medium text-gray-900 hover:underline"
-                      >
-                        <PhotoThumbnail
-                          src={status.photo}
-                          alt={status.fullName}
-                          size={40}
-                          rounded="full"
-                        />
-                        <span className="sm:hidden">
-                          {firstName(status.fullName)}
-                        </span>
-                        <span className="hidden sm:inline">
-                          {status.fullName}
-                        </span>
-                      </Link>
-                    </Td>
-                    <Td>
-                      <span
-                        className={`rounded-full px-2 py-1 text-xs font-medium ${
-                          status.status === 'atraso'
-                            ? 'bg-red-100 text-red-800'
-                            : 'bg-yellow-100 text-yellow-800'
-                        }`}
-                      >
-                        {status.status === 'atraso'
-                          ? `Atrasado ${status.weeksBehind} ${
-                              status.weeksBehind === 1 ? 'semana' : 'semanas'
-                            }`
-                          : formatDueLabel(status.nextDueDate)}
+                  <MobileItem key={status.driverId}>
+                    <div className="flex items-center justify-between gap-3">
+                      <DriverLink id={status.driverId} name={status.fullName} photo={status.photo} edit />
+                      <span className="font-display text-xl font-semibold tabular">
+                        {formatCRC(status.status === 'atraso' ? status.overdueAmount : status.dueSoonAmount)}
                       </span>
-                    </Td>
-                    <Td>
-                      {formatCRC(
-                        status.status === 'atraso'
-                          ? status.overdueAmount
-                          : status.dueSoonAmount,
-                      )}
-                    </Td>
-                  </tr>
+                    </div>
+                    <div className="mt-3">
+                      <DueBadge status={status} />
+                    </div>
+                  </MobileItem>
                 ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
-
-      <section className="mb-8">
-        <h2 className="mb-3 text-lg font-semibold text-gray-900">
-          Conductores
-        </h2>
-        {driverStatusesLoading && (
-          <p className="text-sm text-gray-500">Cargando…</p>
-        )}
-        {driverStatusesError && (
-          <p className="text-sm text-red-600">{driverStatusesError}</p>
-        )}
-        {!driverStatusesLoading &&
-          !driverStatusesError &&
-          sortedDriverStatuses.length === 0 && (
-            <p className="text-sm text-gray-500">
-              Todavía no hay conductores activos registrados.
-            </p>
+              </MobileList>
+            </>
           )}
-        {sortedDriverStatuses.length > 0 && (
-          <div className="overflow-x-auto rounded-lg border border-gray-200">
-            <table className="min-w-full divide-y divide-gray-200">
-              <thead className="bg-gray-50">
-                <tr>
+        </Section>
+
+        <Section title="Conductores" description="Ordenados por urgencia: atrasados primero">
+          {driverStatusesLoading && <LoadingRows rows={4} />}
+          {driverStatusesError && <ErrorText>{driverStatusesError}</ErrorText>}
+          {!driverStatusesLoading && !driverStatusesError && sortedDriverStatuses.length === 0 && (
+            <EmptyState
+              icon={<Users aria-hidden className="h-7 w-7" />}
+              title="Todavía no hay conductores activos"
+              action={<ButtonLink href="/conductores/nuevo">Agregar conductor</ButtonLink>}
+            />
+          )}
+          {sortedDriverStatuses.length > 0 && (
+            <>
+              <Table className="hidden md:block">
+                <THead>
                   <Th>Conductor</Th>
                   <Th>Día de pago</Th>
-                  <Th>Fecha de último pago</Th>
+                  <Th>Último pago</Th>
                   <Th>Estado</Th>
-                  <Th>Deuda</Th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-200 bg-white">
-                {sortedDriverStatuses.map((status) => {
-                  return (
-                    <tr key={status.driverId}>
+                  <Th align="right">Deuda</Th>
+                </THead>
+                <TBody>
+                  {sortedDriverStatuses.map((status) => (
+                    <Tr key={status.driverId}>
                       <Td>
-                        <Link
-                          href={`/conductores/${status.driverId}`}
-                          className="flex items-center gap-3 font-medium text-gray-900 hover:underline"
-                        >
-                          <PhotoThumbnail
-                            src={status.photo}
-                            alt={status.fullName}
-                            size={40}
-                            rounded="full"
-                          />
-                          <span className="sm:hidden">
-                            {firstName(status.fullName)}
-                          </span>
-                          <span className="hidden sm:inline">
-                            {status.fullName}
-                          </span>
-                        </Link>
+                        <DriverLink id={status.driverId} name={status.fullName} photo={status.photo} />
                       </Td>
                       <Td>
-                        {paymentDayLabel(status.nextDueDate)}
-                        {status.upcomingPaymentDay &&
-                          status.nextDueDate <
-                            status.upcomingPaymentDay.effectiveFrom && (
-                            <span className="block text-xs text-gray-500">
-                              {
-                                WEEKDAY_LABELS[
-                                  status.upcomingPaymentDay.weekStartDay
-                                ]
-                              }{' '}
-                              desde el{' '}
-                              {formatShortDate(
-                                status.upcomingPaymentDay.effectiveFrom,
-                              )}
-                            </span>
-                          )}
+                        <PaymentDay status={status} />
+                      </Td>
+                      <Td className="text-ink-secondary tabular">
+                        {status.lastPayment ? formatDate(status.lastPayment.paymentDate) : '—'}
                       </Td>
                       <Td>
-                        {status.lastPayment
-                          ? formatDate(status.lastPayment.paymentDate)
-                          : '—'}
+                        <Badge tone={DRIVER_STATUS_TONES[status.status]}>{DRIVER_STATUS_LABELS[status.status]}</Badge>
                       </Td>
-                      <Td>
-                        <span
-                          className={`rounded-full px-2 py-1 text-xs font-medium ${DRIVER_STATUS_COLORS[status.status]}`}
-                        >
-                          {DRIVER_STATUS_LABELS[status.status]}
-                        </span>
+                      <Td align="right">
+                        <Debt status={status} />
                       </Td>
-                      <Td>
-                        {status.overdueAmount > 0 ? (
-                          <span className="font-medium text-red-700">
-                            {formatCRC(status.overdueAmount)}
-                            <span className="ml-1 text-xs font-normal text-gray-500">
-                              ({status.weeksBehind}{' '}
-                              {status.weeksBehind === 1 ? 'semana' : 'semanas'})
-                            </span>
-                          </span>
-                        ) : status.currentBalance < 0 ? (
-                          <span className="text-green-700">
-                            {formatCRC(-status.currentBalance)} a favor
-                          </span>
-                        ) : (
-                          '—'
-                        )}
-                      </Td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
+                    </Tr>
+                  ))}
+                </TBody>
+              </Table>
+              <MobileList className="md:hidden">
+                {sortedDriverStatuses.map((status) => (
+                  <MobileItem key={status.driverId}>
+                    <div className="flex items-center justify-between gap-3">
+                      <DriverLink id={status.driverId} name={status.fullName} photo={status.photo} />
+                      <Badge tone={DRIVER_STATUS_TONES[status.status]}>{DRIVER_STATUS_LABELS[status.status]}</Badge>
+                    </div>
+                    <dl className="mt-3 grid grid-cols-3 gap-3 text-sm">
+                      <MiniStat label="Día de pago"><PaymentDay status={status} /></MiniStat>
+                      <MiniStat label="Último pago">
+                        <span className="tabular">{status.lastPayment ? formatDate(status.lastPayment.paymentDate) : '—'}</span>
+                      </MiniStat>
+                      <MiniStat label="Deuda"><Debt status={status} /></MiniStat>
+                    </dl>
+                  </MobileItem>
+                ))}
+              </MobileList>
+            </>
+          )}
+        </Section>
 
-      <section className="mb-8">
-        <h2 className="mb-3 text-lg font-semibold text-gray-900">
-          Mantenimiento próximo o vencido
-        </h2>
-        {alertsLoading && <p className="text-sm text-gray-500">Cargando…</p>}
-        {alertsError && <p className="text-sm text-red-600">{alertsError}</p>}
-        {!alertsLoading && !alertsError && alerts.length === 0 && (
-          <p className="text-sm text-gray-500">
-            Ningún vehículo tiene mantenimiento próximo o vencido.
-          </p>
-        )}
-        {alerts.length > 0 && (
-          <div className="overflow-x-auto rounded-lg border border-gray-200">
-            <table className="min-w-full divide-y divide-gray-200">
-              <thead className="bg-gray-50">
-                <tr>
+        <Section title="Mantenimiento próximo o vencido" description="Según los kilómetros recorridos desde el último preventivo">
+          {alertsLoading && <LoadingRows rows={1} />}
+          {alertsError && <ErrorText>{alertsError}</ErrorText>}
+          {!alertsLoading && !alertsError && alerts.length === 0 && (
+            <EmptyState
+              icon={<Wrench aria-hidden className="h-7 w-7 text-paid" />}
+              title="Sin mantenimientos pendientes"
+              description="Ningún vehículo tiene mantenimiento próximo o vencido."
+            />
+          )}
+          {alerts.length > 0 && (
+            <>
+              <Table className="hidden md:block">
+                <THead>
                   <Th>Vehículo</Th>
-                  <Th>Kilometraje actual</Th>
+                  <Th align="right">Kilometraje actual</Th>
                   <Th>Último preventivo</Th>
-                  <Th>Km desde el último</Th>
+                  <Th align="right">Km desde el último</Th>
                   <Th>Estado</Th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-200 bg-white">
+                </THead>
+                <TBody>
+                  {alerts.map((alert) => (
+                    <Tr key={alert.vehicleId}>
+                      <Td>
+                        <VehicleLink id={alert.vehicleId} brand={alert.brand} model={alert.model} plate={alert.plate} photo={alert.photo} />
+                      </Td>
+                      <Td align="right" className="tabular">{alert.currentMileage.toLocaleString('es-CR')} km</Td>
+                      <Td className="text-ink-secondary tabular">
+                        {alert.lastPreventiveMileage.toLocaleString('es-CR')} km · {formatDate(alert.lastPreventiveDate)}
+                      </Td>
+                      <Td align="right" className="font-medium tabular">{alert.kmSinceLastPreventive.toLocaleString('es-CR')} km</Td>
+                      <Td>
+                        <Badge tone={alert.status === 'vencido' ? 'overdue' : 'partial'}>{MAINTENANCE_ALERT_LABELS[alert.status]}</Badge>
+                      </Td>
+                    </Tr>
+                  ))}
+                </TBody>
+              </Table>
+              <MobileList className="md:hidden">
                 {alerts.map((alert) => (
-                  <tr key={alert.vehicleId}>
-                    <Td>
-                      <Link
-                        href={`/vehiculos/${alert.vehicleId}/editar`}
-                        className="flex items-center gap-3 font-medium text-gray-900 hover:underline"
-                      >
-                        <PhotoThumbnail
-                          src={alert.photo}
-                          alt={`${alert.brand} ${alert.model}`}
-                          size={40}
-                        />
-                        <span className="sm:hidden">
-                          {alert.model} ({alert.plate})
-                        </span>
-                        <span className="hidden sm:inline">
-                          {alert.brand} {alert.model} ({alert.plate})
-                        </span>
-                      </Link>
-                    </Td>
-                    <Td>{alert.currentMileage.toLocaleString('es-CR')} km</Td>
-                    <Td>
-                      {alert.lastPreventiveMileage.toLocaleString('es-CR')} km ·{' '}
-                      {formatDate(alert.lastPreventiveDate)}
-                    </Td>
-                    <Td>{alert.kmSinceLastPreventive.toLocaleString('es-CR')} km</Td>
-                    <Td>
-                      <span
-                        className={`rounded-full px-2 py-1 text-xs font-medium ${
-                          alert.status === 'vencido'
-                            ? 'bg-red-100 text-red-800'
-                            : 'bg-yellow-100 text-yellow-800'
-                        }`}
-                      >
-                        {MAINTENANCE_ALERT_LABELS[alert.status]}
-                      </span>
-                    </Td>
-                  </tr>
+                  <MobileItem key={alert.vehicleId}>
+                    <div className="flex items-start justify-between gap-3">
+                      <VehicleLink id={alert.vehicleId} brand={alert.brand} model={alert.model} plate={alert.plate} photo={alert.photo} />
+                      <Badge tone={alert.status === 'vencido' ? 'overdue' : 'partial'}>{MAINTENANCE_ALERT_LABELS[alert.status]}</Badge>
+                    </div>
+                    <dl className="mt-3 grid grid-cols-2 gap-3 text-sm">
+                      <MiniStat label="Desde el preventivo">
+                        <span className="font-medium tabular">{alert.kmSinceLastPreventive.toLocaleString('es-CR')} km</span>
+                      </MiniStat>
+                      <MiniStat label="Kilometraje">
+                        <span className="tabular">{alert.currentMileage.toLocaleString('es-CR')} km</span>
+                      </MiniStat>
+                    </dl>
+                  </MobileItem>
                 ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
+              </MobileList>
+            </>
+          )}
+        </Section>
 
-      <section>
-        <h2 className="mb-3 text-lg font-semibold text-gray-900">
-          Rentabilidad por vehículo
-        </h2>
-        {/* Las fechas tienen ancho fijo y angosto para que "Desde" y "Hasta"
-            quepan lado a lado incluso en móvil; ahí el botón baja a su
-            propia fila, a todo el ancho. */}
-        <form
-          onSubmit={handleProfitabilitySubmit}
-          className="mb-4 flex flex-wrap items-end gap-3"
-        >
-          <label className="block w-36 shrink-0 text-sm font-medium text-gray-700">
-            Desde
-            <input
-              type="date"
-              value={startDate}
-              onChange={(e) => setStartDate(e.target.value)}
-              className="input mt-1 min-w-0 px-2"
-            />
-          </label>
-          <label className="block w-36 shrink-0 text-sm font-medium text-gray-700">
-            Hasta
-            <input
-              type="date"
-              value={endDate}
-              onChange={(e) => setEndDate(e.target.value)}
-              className="input mt-1 min-w-0 px-2"
-            />
-          </label>
-          <button
-            type="submit"
-            className="w-full rounded-md bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-800 sm:w-auto"
+        <Section title="Rentabilidad por vehículo" description="Ingresos cobrados menos costos de mantenimiento en el periodo">
+          {/* Fechas angostas para que "Desde" y "Hasta" quepan lado a lado
+              incluso en móvil; ahí el botón baja a su propia fila. */}
+          <form
+            onSubmit={handleProfitabilitySubmit}
+            className="flex flex-wrap items-end gap-3 rounded-token-lg border border-line bg-surface p-3 shadow-token-sm"
           >
-            Consultar
-          </button>
-        </form>
+            <CalendarRange aria-hidden className="mb-2.5 hidden h-5 w-5 text-ink-muted sm:block" />
+            <label className="block w-36 shrink-0 text-[12px] font-medium uppercase tracking-wide text-ink-muted">
+              Desde
+              <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="input mt-1 min-w-0 px-2 normal-case tracking-normal" />
+            </label>
+            <label className="block w-36 shrink-0 text-[12px] font-medium uppercase tracking-wide text-ink-muted">
+              Hasta
+              <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="input mt-1 min-w-0 px-2 normal-case tracking-normal" />
+            </label>
+            <Button type="submit" className="w-full sm:w-auto">Consultar</Button>
+          </form>
 
-        {profitabilityLoading && <p className="text-sm text-gray-500">Cargando…</p>}
-        {profitabilityError && (
-          <p className="text-sm text-red-600">{profitabilityError}</p>
-        )}
-        {!profitabilityLoading && !profitabilityError && profitability.length === 0 && (
-          <p className="text-sm text-gray-500">No hay vehículos registrados.</p>
-        )}
-        {profitability.length > 0 && (
-          <div className="overflow-x-auto rounded-lg border border-gray-200">
-            <table className="min-w-full divide-y divide-gray-200">
-              <thead className="bg-gray-50">
-                <tr>
+          {profitabilityLoading && <LoadingRows rows={3} />}
+          {profitabilityError && <ErrorText>{profitabilityError}</ErrorText>}
+          {!profitabilityLoading && !profitabilityError && profitability.length === 0 && (
+            <EmptyState
+              icon={<CarFront aria-hidden className="h-7 w-7" />}
+              title="No hay vehículos registrados"
+              action={<ButtonLink href="/vehiculos/nuevo">Agregar vehículo</ButtonLink>}
+            />
+          )}
+          {profitability.length > 0 && (
+            <>
+              <Table className="hidden md:block">
+                <THead>
                   <Th>Vehículo</Th>
-                  <Th>Rentabilidad</Th>
-                  <Th>Ingresos</Th>
-                  <Th>Costos de mantenimiento</Th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-200 bg-white">
+                  <Th align="right">Rentabilidad</Th>
+                  <Th align="right">Ingresos</Th>
+                  <Th align="right">Mantenimiento</Th>
+                </THead>
+                <TBody>
+                  {profitability.map((row) => (
+                    <Tr key={row.vehicleId}>
+                      <Td>
+                        <VehicleLink id={row.vehicleId} brand={row.brand} model={row.model} plate={row.plate} photo={row.photo} />
+                      </Td>
+                      <Td align="right"><Profit value={row.profit} /></Td>
+                      <Td align="right" className="tabular">{formatCRC(row.totalRevenue)}</Td>
+                      <Td align="right" className="text-ink-secondary tabular">{formatCRC(row.totalMaintenanceCost)}</Td>
+                    </Tr>
+                  ))}
+                </TBody>
+              </Table>
+              <MobileList className="md:hidden">
                 {profitability.map((row) => (
-                  <tr key={row.vehicleId}>
-                    <Td>
-                      <Link
-                        href={`/vehiculos/${row.vehicleId}/editar`}
-                        className="flex items-center gap-3 font-medium text-gray-900 hover:underline"
-                      >
-                        <PhotoThumbnail
-                          src={row.photo}
-                          alt={`${row.brand} ${row.model}`}
-                          size={40}
-                        />
-                        <span className="sm:hidden">
-                          {row.model} ({row.plate})
-                        </span>
-                        <span className="hidden sm:inline">
-                          {row.brand} {row.model} ({row.plate})
-                        </span>
-                      </Link>
-                    </Td>
-                    <Td>
-                      <span
-                        className={
-                          row.profit >= 0
-                            ? 'font-medium text-green-700'
-                            : 'font-medium text-red-600'
-                        }
-                      >
-                        {formatCRC(row.profit)}
-                      </span>
-                    </Td>
-                    <Td>{formatCRC(row.totalRevenue)}</Td>
-                    <Td>{formatCRC(row.totalMaintenanceCost)}</Td>
-                  </tr>
+                  <MobileItem key={row.vehicleId}>
+                    <div className="flex items-start justify-between gap-3">
+                      <VehicleLink id={row.vehicleId} brand={row.brand} model={row.model} plate={row.plate} photo={row.photo} />
+                      <Profit value={row.profit} />
+                    </div>
+                    <dl className="mt-3 grid grid-cols-2 gap-3 text-sm">
+                      <MiniStat label="Ingresos"><span className="tabular">{formatCRC(row.totalRevenue)}</span></MiniStat>
+                      <MiniStat label="Mantenimiento"><span className="tabular">{formatCRC(row.totalMaintenanceCost)}</span></MiniStat>
+                    </dl>
+                  </MobileItem>
                 ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
+              </MobileList>
+            </>
+          )}
+        </Section>
+      </div>
     </main>
   );
 }
 
-function SummaryCard({
-  label,
-  value,
-}: {
-  label: string;
-  value: string | number | undefined;
-}) {
+function KpiCard({ label, value, context }: { label: string; value: string | undefined; context?: string }) {
   return (
-    <div className="rounded-lg border border-gray-200 bg-white p-3 sm:p-4">
-      <p className="text-xs text-gray-500 sm:text-sm">{label}</p>
-      <p className="mt-1 text-lg font-semibold text-gray-900 sm:text-2xl">
-        {value === undefined ? '—' : value}
-      </p>
+    <div className="rounded-token-lg border border-line bg-surface p-5 shadow-token-sm">
+      <p className="text-[12px] font-medium uppercase tracking-[0.12em] text-ink-muted">{label}</p>
+      {value === undefined ? (
+        <Skeleton className="mt-3 h-8 w-28" />
+      ) : (
+        <p className="mt-2 font-display text-[1.75rem] font-bold leading-none tabular sm:text-[2rem]">{value}</p>
+      )}
+      {context && <p className="mt-3 text-[13px] capitalize-first text-ink-muted">{context}</p>}
     </div>
   );
 }
 
-function Th({ children }: { children: React.ReactNode }) {
+function MiniStat({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">
-      {children}
-    </th>
+    <div className="min-w-0">
+      <dt className="text-[11px] font-medium uppercase tracking-wide text-ink-muted">{label}</dt>
+      <dd className="mt-0.5 text-ink">{children}</dd>
+    </div>
   );
 }
 
-function Td({ children }: { children: React.ReactNode }) {
+function DriverLink({ id, name, photo, edit = false }: { id: string; name: string; photo: string | null; edit?: boolean }) {
   return (
-    <td className="whitespace-nowrap px-4 py-3 text-sm text-gray-900">
-      {children}
-    </td>
+    <Link href={edit ? `/conductores/${id}/editar` : `/conductores/${id}`} className="group flex min-w-0 items-center gap-3">
+      <Avatar name={name} photo={photo} size={36} />
+      <span className="truncate font-medium text-ink group-hover:text-plate">
+        <span className="sm:hidden">{firstName(name)}</span>
+        <span className="hidden sm:inline">{name}</span>
+      </span>
+    </Link>
+  );
+}
+
+function VehicleLink({ id, brand, model, plate, photo }: { id: string; brand: string; model: string; plate: string; photo: string | null }) {
+  return (
+    <Link href={`/vehiculos/${id}/editar`} className="group flex min-w-0 items-center gap-3">
+      {photo ? <PhotoThumbnail src={photo} alt={`${brand} ${model}`} size={40} /> : null}
+      <span className="min-w-0">
+        <span className="block truncate font-medium text-ink group-hover:text-plate">
+          {brand} {model}
+        </span>
+        <Plate plate={plate} size="sm" className="mt-1" />
+      </span>
+    </Link>
+  );
+}
+
+function DueBadge({ status }: { status: DriverPaymentStatus }) {
+  if (status.status === 'atraso') {
+    return (
+      <Badge tone="overdue">
+        Atrasado {status.weeksBehind} {status.weeksBehind === 1 ? 'semana' : 'semanas'}
+      </Badge>
+    );
+  }
+  return <Badge tone="pending">{formatDueLabel(status.nextDueDate)}</Badge>;
+}
+
+function PaymentDay({ status }: { status: DriverPaymentStatus }) {
+  return (
+    <span>
+      {paymentDayLabel(status.nextDueDate)}
+      {status.upcomingPaymentDay && status.nextDueDate < status.upcomingPaymentDay.effectiveFrom && (
+        <span className="block text-xs text-ink-muted">
+          {WEEKDAY_LABELS[status.upcomingPaymentDay.weekStartDay]} desde el {formatShortDate(status.upcomingPaymentDay.effectiveFrom)}
+        </span>
+      )}
+    </span>
+  );
+}
+
+function Debt({ status }: { status: DriverPaymentStatus }) {
+  if (status.overdueAmount > 0) {
+    return (
+      <span className="font-semibold text-overdue tabular">
+        {formatCRC(status.overdueAmount)}
+        <span className="block text-xs font-normal text-ink-muted">
+          {status.weeksBehind} {status.weeksBehind === 1 ? 'semana' : 'semanas'}
+        </span>
+      </span>
+    );
+  }
+  if (status.currentBalance < 0) {
+    return <span className="font-medium text-paid tabular">{formatCRC(-status.currentBalance)} a favor</span>;
+  }
+  return <span className="text-ink-muted">—</span>;
+}
+
+function Profit({ value }: { value: number }) {
+  const positive = value >= 0;
+  const Icon = positive ? ArrowUpRight : ArrowDownRight;
+  return (
+    <span className={`inline-flex items-center gap-1 font-display text-lg font-semibold tabular ${positive ? 'text-paid' : 'text-overdue'}`}>
+      <Icon aria-hidden className="h-4 w-4" />
+      {formatCRC(value)}
+    </span>
   );
 }
 

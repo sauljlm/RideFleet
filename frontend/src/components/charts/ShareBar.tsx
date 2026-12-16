@@ -21,7 +21,7 @@ export function ShareBar({ segments }: { segments: ShareSegment[] }) {
   return (
     <div>
       <div
-        className="flex h-6 w-full gap-0.5 overflow-hidden rounded-md"
+        className="flex h-6 w-full gap-0.5 overflow-hidden rounded-token-md"
         role="img"
         aria-label={segments
           .map((s) => `${s.name}: ${formatCRC(s.value)}`)
@@ -47,20 +47,20 @@ export function ShareBar({ segments }: { segments: ShareSegment[] }) {
               style={{ backgroundColor: segment.color }}
             />
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm text-gray-900">
+              <span className="block truncate text-sm text-ink">
                 {segment.name}
               </span>
               {segment.detail && (
-                <span className="block text-xs text-gray-500">
+                <span className="block text-xs text-ink-muted">
                   {segment.detail}
                 </span>
               )}
             </span>
             <span className="shrink-0 text-right">
-              <span className="block text-sm font-semibold tabular-nums text-gray-900">
+              <span className="block text-sm font-semibold tabular-nums text-ink">
                 {formatCRC(segment.value)}
               </span>
-              <span className="block text-xs tabular-nums text-gray-500">
+              <span className="block text-xs tabular-nums text-ink-muted">
                 {total > 0 ? Math.round((segment.value / total) * 100) : 0}%
               </span>
             </span>

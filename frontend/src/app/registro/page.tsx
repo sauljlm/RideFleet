@@ -1,5 +1,6 @@
 'use client';
 
+import { AuthLayout } from '@/components/AuthLayout';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ChangeEvent, FormEvent, useEffect, useMemo, useState } from 'react';
@@ -52,16 +53,16 @@ export default function RegisterPage() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-gray-50 px-4 py-8">
-      <div className="w-full max-w-sm rounded-lg border border-gray-200 bg-white p-8 shadow-sm">
-        <h1 className="mb-6 text-center text-2xl font-semibold text-gray-900">
-          Crear cuenta en RideFleet
+    <AuthLayout>
+      <div>
+        <h1 className="mb-6 font-display text-[2.25rem] font-bold leading-none tracking-tight text-ink">
+          Crear cuenta
         </h1>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label
               htmlFor="fullName"
-              className="mb-1 block text-sm font-medium text-gray-700"
+              className="mb-1 block text-sm font-medium text-ink-secondary"
             >
               Nombre completo
             </label>
@@ -78,7 +79,7 @@ export default function RegisterPage() {
           <div>
             <label
               htmlFor="username"
-              className="mb-1 block text-sm font-medium text-gray-700"
+              className="mb-1 block text-sm font-medium text-ink-secondary"
             >
               Usuario
             </label>
@@ -94,7 +95,7 @@ export default function RegisterPage() {
           <div>
             <label
               htmlFor="email"
-              className="mb-1 block text-sm font-medium text-gray-700"
+              className="mb-1 block text-sm font-medium text-ink-secondary"
             >
               Correo
             </label>
@@ -110,7 +111,7 @@ export default function RegisterPage() {
           <div>
             <label
               htmlFor="password"
-              className="mb-1 block text-sm font-medium text-gray-700"
+              className="mb-1 block text-sm font-medium text-ink-secondary"
             >
               Contraseña
             </label>
@@ -127,7 +128,7 @@ export default function RegisterPage() {
               <button
                 type="button"
                 onClick={() => setShowPassword((v) => !v)}
-                className="shrink-0 rounded-md border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                className="shrink-0 rounded-token-md border border-line-strong px-3 py-2 text-sm font-medium text-ink-secondary hover:bg-surface-hover"
               >
                 {showPassword ? 'Ocultar' : 'Mostrar'}
               </button>
@@ -136,7 +137,7 @@ export default function RegisterPage() {
           <div>
             <label
               htmlFor="photo"
-              className="mb-1 block text-sm font-medium text-gray-700"
+              className="mb-1 block text-sm font-medium text-ink-secondary"
             >
               Foto (opcional)
             </label>
@@ -156,22 +157,22 @@ export default function RegisterPage() {
               className="file-input"
             />
           </div>
-          {error && <p className="text-sm text-red-600">{error}</p>}
+          {error && <p className="text-sm text-overdue">{error}</p>}
           <button
             type="submit"
             disabled={loading}
-            className="w-full rounded-md bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-800 disabled:opacity-50"
+            className="w-full rounded-token-md bg-asphalt px-4 py-2 text-sm font-medium text-white hover:bg-asphalt-raised disabled:opacity-50"
           >
             {loading ? 'Creando cuenta…' : 'Crear cuenta'}
           </button>
         </form>
-        <p className="mt-4 text-center text-sm text-gray-600">
+        <p className="mt-4 text-center text-sm text-ink-secondary">
           ¿Ya tienes cuenta?{' '}
-          <Link href="/login" className="font-medium text-gray-900 hover:underline">
+          <Link href="/login" className="font-medium text-ink hover:underline">
             Inicia sesión
           </Link>
         </p>
       </div>
-    </main>
+    </AuthLayout>
   );
 }
