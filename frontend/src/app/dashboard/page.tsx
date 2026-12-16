@@ -546,10 +546,11 @@ function DashboardContent() {
 
         <Section title="Rentabilidad por vehículo" description="Ingresos cobrados menos costos de mantenimiento en el periodo">
           {/* Fechas angostas para que "Desde" y "Hasta" quepan lado a lado
-              incluso en móvil; ahí el botón baja a su propia fila. */}
+              incluso en móvil, una en cada extremo; ahí el botón baja a su
+              propia fila. */}
           <form
             onSubmit={handleProfitabilitySubmit}
-            className="flex flex-wrap items-end gap-3 rounded-token-lg border border-line bg-surface p-3 shadow-token-sm"
+            className="flex flex-wrap items-end justify-between gap-3 rounded-token-lg border border-line bg-surface p-3 shadow-token-sm sm:justify-start"
           >
             <CalendarRange aria-hidden className="mb-2.5 hidden h-5 w-5 text-ink-muted sm:block" />
             <label className="block w-36 shrink-0 text-[12px] font-medium uppercase tracking-wide text-ink-muted">

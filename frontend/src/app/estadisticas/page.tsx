@@ -201,7 +201,7 @@ function StatisticsContent() {
                   totals.paymentsCount === 1
                     ? 'pago registrado'
                     : 'pagos registrados'
-                } · ${formatCRC(totals.averageMonthlyRevenue)} por mes en promedio`}
+                } · ${formatCRC(totals.averageMonthlyRevenue)} por mes en promedio · no incluye lo condonado`}
                 trend={monthly.map((point) => point.revenue)}
                 trendLabel="Forma de los ingresos mes a mes"
               />
@@ -245,7 +245,7 @@ function StatisticsContent() {
 
           <ChartCard
             title="Ingresos y costos por mes"
-            subtitle="Lo cobrado y lo gastado en mantenimiento, mes a mes"
+            subtitle="Lo cobrado (sin lo condonado) y lo gastado en mantenimiento, mes a mes"
             series={REVENUE_SERIES}
             legendShape="line"
             isEmpty={!hasMovement}

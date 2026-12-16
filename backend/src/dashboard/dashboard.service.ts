@@ -125,6 +125,13 @@ export interface Statistics {
   paymentMethods: PaymentMethodStatistics[];
 }
 
+/**
+ * Cuenta solo los registros con dinero cobrado. Una semana condonada sin
+ * ningún pago (amountPaid 0) también es un registro de pago, pero no es un
+ * pago: contarla inflaba "N pagos" y la sumaba al método de pago elegido.
+ */
+const PAID_COUNT = { $sum: { $cond: [{ $gt: ['$amountPaid', 0] }, 1, 0] } };
+
 function monthKey(date: Date): string {
   return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}`;
 }
@@ -501,7 +508,7 @@ export class DashboardService {
             _id: null,
             total: { $sum: '$amountPaid' },
             forgiven: { $sum: '$forgivenAmount' },
-            count: { $sum: 1 },
+            count: PAID_COUNT,
           },
         },
       ]),
@@ -524,7 +531,7 @@ export class DashboardService {
           $group: {
             _id: '$driverId',
             total: { $sum: '$amountPaid' },
-            count: { $sum: 1 },
+            count: PAID_COUNT,
             forgiven: { $sum: '$forgivenAmount' },
           },
         },
@@ -553,7 +560,7 @@ export class DashboardService {
           $group: {
             _id: '$method',
             total: { $sum: '$amountPaid' },
-            count: { $sum: 1 },
+            count: PAID_COUNT,
           },
         },
       ]),
