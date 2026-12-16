@@ -1,11 +1,10 @@
 'use client';
 
-import { Box, CarFront, Gauge, ImageIcon, Pencil, Plus, Trash2, UserRound } from 'lucide-react';
+import { CarFront, Gauge, Pencil, Plus, Trash2, UserRound } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { AuthGuard } from '@/components/AuthGuard';
-import { CarPreview } from '@/components/car3d/CarPreview';
 import { useDialog } from '@/components/ui/Dialog';
 import { Badge, type Tone } from '@/components/ui/Badge';
 import { ButtonLink } from '@/components/ui/Button';
@@ -129,40 +128,24 @@ function VehicleCard({ vehicle, driverNames, onDelete }: { vehicle: Vehicle; dri
   const ref = vehicle.currentDriverId;
   const driverName = !ref ? null : typeof ref === 'string' ? (driverNames[ref] ?? null) : ref.fullName;
   const photo = vehicle.photos[0];
-  // La portada es la ilustración 3D (misma para toda la flota, se compara
-  // de un vistazo); si hay foto, queda a un toque.
-  const [showPhoto, setShowPhoto] = useState(false);
   return (
     <article className="group flex h-full flex-col overflow-hidden rounded-token-lg border border-line bg-surface shadow-token-sm transition-shadow hover:shadow-token-md">
-      <div className="relative aspect-[16/9]">
-        {photo && showPhoto ? (
-          <Image src={photo} alt={name} fill sizes="(min-width: 1280px) 33vw, (min-width: 640px) 50vw, 100vw" className="object-cover" />
+      <Link href={`/vehiculos/${vehicle._id}/editar`} className={`relative block overflow-hidden bg-surface-sunken ${photo ? 'aspect-[16/9]' : 'aspect-[16/5] sm:aspect-[16/9]'}`}>
+        {photo ? (
+          <Image src={photo} alt={name} fill sizes="(min-width: 1280px) 33vw, (min-width: 640px) 50vw, 100vw" className="object-cover transition-transform duration-500 group-hover:scale-[1.03]" />
         ) : (
-          <CarPreview brand={vehicle.brand} model={vehicle.model} color={vehicle.color} className="h-full w-full" />
+          <span className="flex h-full items-center justify-center text-line-strong">
+            <CarFront aria-hidden className="h-14 w-14" strokeWidth={1.25} />
+          </span>
         )}
-        <span className="absolute left-3 top-3 z-10">
+        <span className="absolute left-3 top-3">
           <Badge tone={STATUS_TONES[vehicle.status]}>{VEHICLE_STATUS_LABELS[vehicle.status]}</Badge>
         </span>
-        {photo && (
-          <button
-            type="button"
-            onClick={() => setShowPhoto((v) => !v)}
-            className="absolute right-2.5 top-2.5 z-10 inline-flex h-8 w-8 items-center justify-center rounded-full border border-line bg-surface/90 text-ink-secondary shadow-token-sm backdrop-blur hover:text-ink"
-            aria-label={showPhoto ? 'Ver ilustración 3D' : 'Ver foto'}
-            title={showPhoto ? 'Ver ilustración 3D' : 'Ver foto'}
-          >
-            {showPhoto ? <Box aria-hidden className="h-4 w-4" /> : <ImageIcon aria-hidden className="h-4 w-4" />}
-          </button>
-        )}
-      </div>
+      </Link>
       <div className="flex flex-1 flex-col p-4">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <h2 className="truncate font-display text-xl font-semibold leading-tight text-ink">
-              <Link href={`/vehiculos/${vehicle._id}/editar`} className="hover:underline">
-                {name}
-              </Link>
-            </h2>
+            <h2 className="truncate font-display text-xl font-semibold leading-tight text-ink">{name}</h2>
             <p className="text-[13px] text-ink-muted">
               {vehicle.year} · {vehicle.color}
             </p>

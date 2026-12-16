@@ -4,7 +4,6 @@ import { ArrowDownRight, ArrowRight, ArrowUpRight, CalendarRange, CarFront, Chec
 import Image from 'next/image';
 import Link from 'next/link';
 import { FormEvent, useEffect, useState, type ReactNode } from 'react';
-import { CarPreview } from '@/components/car3d/CarPreview';
 import { AuthGuard } from '@/components/AuthGuard';
 import { Badge, type Tone } from '@/components/ui/Badge';
 import { Button, ButtonLink } from '@/components/ui/Button';
@@ -13,7 +12,6 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { Plate } from '@/components/ui/Plate';
 import { EmptyState, ErrorText, LoadingRows, Skeleton } from '@/components/ui/States';
 import { MobileList, TBody, THead, Table, Td, Th, Tr } from '@/components/ui/Table';
-import { cn } from '@/components/ui/cn';
 import { ApiError } from '@/lib/api';
 import {
   getDashboardSummary,
@@ -508,7 +506,7 @@ function DashboardContent() {
                   {alerts.map((alert) => (
                     <Tr key={alert.vehicleId}>
                       <Td>
-                        <VehicleCell id={alert.vehicleId} brand={alert.brand} model={alert.model} plate={alert.plate} color={alert.color} />
+                        <VehicleCell id={alert.vehicleId} brand={alert.brand} model={alert.model} plate={alert.plate} photo={alert.photo} />
                       </Td>
                       <Td align="right" className="tabular">{alert.currentMileage.toLocaleString('es-CR')} km</Td>
                       <Td className="text-ink-secondary tabular">
@@ -524,7 +522,7 @@ function DashboardContent() {
               </Table>
               <MobileList className="md:hidden">
                 {alerts.map((alert) => (
-                  <MediaCard key={alert.vehicleId} href={`/vehiculos/${alert.vehicleId}/editar`} wide media={<CarPreview brand={alert.brand} model={alert.model} color={alert.color} variant="tile" className="h-full w-full" />}>
+                  <MediaCard key={alert.vehicleId} href={`/vehiculos/${alert.vehicleId}/editar`} media={<VehicleMedia photo={alert.photo} />}>
                     <div className="flex items-start justify-between gap-2">
                       <VehicleName id={alert.vehicleId} brand={alert.brand} model={alert.model} plate={alert.plate} />
                       <Badge tone={alert.status === 'vencido' ? 'overdue' : 'partial'}>{MAINTENANCE_ALERT_LABELS[alert.status]}</Badge>
@@ -587,7 +585,7 @@ function DashboardContent() {
                   {profitability.map((row) => (
                     <Tr key={row.vehicleId}>
                       <Td>
-                        <VehicleCell id={row.vehicleId} brand={row.brand} model={row.model} plate={row.plate} color={row.color} />
+                        <VehicleCell id={row.vehicleId} brand={row.brand} model={row.model} plate={row.plate} photo={row.photo} />
                       </Td>
                       <Td align="right"><Profit value={row.profit} /></Td>
                       <Td align="right" className="tabular">{formatCRC(row.totalRevenue)}</Td>
@@ -598,7 +596,7 @@ function DashboardContent() {
               </Table>
               <MobileList className="md:hidden">
                 {profitability.map((row) => (
-                  <MediaCard key={row.vehicleId} href={`/vehiculos/${row.vehicleId}/editar`} wide media={<CarPreview brand={row.brand} model={row.model} color={row.color} variant="tile" className="h-full w-full" />}>
+                  <MediaCard key={row.vehicleId} href={`/vehiculos/${row.vehicleId}/editar`} media={<VehicleMedia photo={row.photo} />}>
                     <VehicleName id={row.vehicleId} brand={row.brand} model={row.model} plate={row.plate} />
                     <div className="mt-2">
                       <Profit value={row.profit} />
@@ -642,13 +640,12 @@ function MiniStat({ label, children }: { label: string; children: ReactNode }) {
 }
 
 /*
- * La foto del conductor y el carro ocupan todo el alto de la fila (tabla) o
- * de la tarjeta (celular), pegados al borde izquierdo como una portada; el
- * contenido va al lado. La imagen repite el enlace del nombre, pero fuera
- * del orden de tabulación y oculta a lectores: el nombre ya es el enlace.
+ * La foto del conductor y la del carro van en un círculo grande, casi del
+ * alto de la fila (tabla) o de la tarjeta (celular), con un margen pequeño
+ * alrededor; el contenido va al lado. El círculo repite el enlace del
+ * nombre, pero fuera del orden de tabulación y oculto a lectores de
+ * pantalla: el nombre ya es el enlace.
  */
-const ROW_MEDIA = 'h-[72px]';
-
 function initialsOf(name: string): string {
   return name
     .split(/\s+/)
@@ -658,13 +655,25 @@ function initialsOf(name: string): string {
     .join('');
 }
 
-function DriverMedia({ name, photo, className }: { name: string; photo: string | null; className?: string }) {
+function DriverMedia({ name, photo }: { name: string; photo: string | null }) {
   return (
-    <span className={cn('relative flex h-full w-full items-center justify-center overflow-hidden bg-asphalt', className)}>
+    <span className="relative flex h-full w-full items-center justify-center overflow-hidden rounded-full bg-asphalt">
       {photo ? (
         <Image src={photo} alt="" fill sizes="96px" className="object-cover" />
       ) : (
-        <span className="font-display text-2xl font-semibold tracking-wide text-asphalt-ink">{initialsOf(name)}</span>
+        <span className="font-display text-xl font-semibold tracking-wide text-asphalt-ink">{initialsOf(name)}</span>
+      )}
+    </span>
+  );
+}
+
+function VehicleMedia({ photo }: { photo: string | null }) {
+  return (
+    <span className="relative flex h-full w-full items-center justify-center overflow-hidden rounded-full border border-line bg-surface-sunken text-ink-muted">
+      {photo ? (
+        <Image src={photo} alt="" fill sizes="96px" className="object-cover" />
+      ) : (
+        <CarFront aria-hidden className="h-1/2 w-1/2" strokeWidth={1.5} />
       )}
     </span>
   );
@@ -689,14 +698,14 @@ function VehicleName({ id, brand, model, plate }: { id: string; brand: string; m
   );
 }
 
-/** Celda de tabla con la imagen a todo el alto de la fila, sin el relleno de la celda. */
-function MediaRow({ href, media, mediaClass, children }: { href: string; media: ReactNode; mediaClass: string; children: ReactNode }) {
+/** Celda de tabla: círculo de 56 px con 6 px de aire arriba y abajo (la fila mide 68 px). */
+function MediaRow({ href, media, children }: { href: string; media: ReactNode; children: ReactNode }) {
   return (
-    <div className="-my-3 -ml-4 flex items-center gap-4">
-      <Link href={href} tabIndex={-1} aria-hidden className={cn('block shrink-0 overflow-hidden', ROW_MEDIA, mediaClass)}>
+    <div className="-my-1.5 flex items-center gap-4">
+      <Link href={href} tabIndex={-1} aria-hidden className="block h-14 w-14 shrink-0">
         {media}
       </Link>
-      <div className="min-w-0 py-2">{children}</div>
+      <div className="min-w-0">{children}</div>
     </div>
   );
 }
@@ -704,33 +713,29 @@ function MediaRow({ href, media, mediaClass, children }: { href: string; media: 
 function DriverCell({ status, edit = false }: { status: DriverPaymentStatus; edit?: boolean }) {
   const href = edit ? `/conductores/${status.driverId}/editar` : `/conductores/${status.driverId}`;
   return (
-    <MediaRow href={href} mediaClass="w-[72px]" media={<DriverMedia name={status.fullName} photo={status.photo} />}>
+    <MediaRow href={href} media={<DriverMedia name={status.fullName} photo={status.photo} />}>
       <DriverName id={status.driverId} name={status.fullName} edit={edit} />
       <p className="text-[13px] text-ink-muted tabular">{formatCRC(status.weeklyAmount)} por semana</p>
     </MediaRow>
   );
 }
 
-function VehicleCell({ id, brand, model, plate, color }: { id: string; brand: string; model: string; plate: string; color: string }) {
+function VehicleCell({ id, brand, model, plate, photo }: { id: string; brand: string; model: string; plate: string; photo: string | null }) {
   return (
-    <MediaRow
-      href={`/vehiculos/${id}/editar`}
-      mediaClass="w-[116px]"
-      media={<CarPreview brand={brand} model={model} color={color} variant="thumb" className="h-full w-full" />}
-    >
+    <MediaRow href={`/vehiculos/${id}/editar`} media={<VehicleMedia photo={photo} />}>
       <VehicleName id={id} brand={brand} model={model} plate={plate} />
     </MediaRow>
   );
 }
 
-/** Tarjeta del celular: portada a todo el alto a la izquierda, contenido a la derecha. */
-function MediaCard({ href, media, wide = false, children }: { href: string; media: ReactNode; wide?: boolean; children: ReactNode }) {
+/** Tarjeta del celular: círculo grande a la izquierda con un margen pequeño, contenido al lado. */
+function MediaCard({ href, media, children }: { href: string; media: ReactNode; children: ReactNode }) {
   return (
-    <li className="flex min-h-[112px] overflow-hidden rounded-token-lg border border-line bg-surface shadow-token-sm">
-      <Link href={href} tabIndex={-1} aria-hidden className={cn('relative block shrink-0 self-stretch', wide ? 'w-[116px]' : 'w-[96px]')}>
+    <li className="flex items-center gap-3.5 rounded-token-lg border border-line bg-surface p-2.5 pr-3.5 shadow-token-sm">
+      <Link href={href} tabIndex={-1} aria-hidden className="block h-20 w-20 shrink-0">
         {media}
       </Link>
-      <div className="min-w-0 flex-1 p-3.5">{children}</div>
+      <div className="min-w-0 flex-1 py-1">{children}</div>
     </li>
   );
 }
