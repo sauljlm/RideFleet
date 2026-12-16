@@ -152,7 +152,7 @@ function DriverDetailContent() {
               {driver.photo ? (
                 <Image src={driver.photo} alt={driver.fullName} width={88} height={88} className="h-[88px] w-[88px] rounded-full object-cover ring-4 ring-surface" />
               ) : (
-                <Avatar name={driver.fullName} size={88} className="text-[28px]" />
+                <Avatar name={driver.fullName} size={88} />
               )}
               <div className="min-w-0">
                 <h1 className="font-display text-[2rem] font-bold leading-none tracking-tight text-ink sm:text-[2.5rem]">{driver.fullName}</h1>

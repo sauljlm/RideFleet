@@ -13,8 +13,9 @@ export function Avatar({ name, photo, size = 36, className }: { name: string; ph
   return (
     <span
       aria-hidden
-      style={{ width: size, height: size }}
-      className={cn('inline-flex shrink-0 items-center justify-center rounded-full bg-asphalt font-display text-[13px] font-semibold tracking-wide text-asphalt-ink', className)}
+      // Las iniciales crecen con el círculo: 13 px en 36 px, ~29 px en 80 px.
+      style={{ width: size, height: size, fontSize: Math.max(13, Math.round(size * 0.36)) }}
+      className={cn('inline-flex shrink-0 items-center justify-center rounded-full bg-asphalt font-display font-semibold tracking-wide text-asphalt-ink', className)}
     >
       {initials}
     </span>

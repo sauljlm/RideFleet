@@ -11,7 +11,7 @@ import { ButtonLink } from '@/components/ui/Button';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Plate } from '@/components/ui/Plate';
 import { EmptyState, ErrorText, LoadingRows } from '@/components/ui/States';
-import { MobileItem, MobileList, TBody, THead, Table, Td, Th, Tr } from '@/components/ui/Table';
+import { MobileList, TBody, THead, Table, Td, Th, Tr } from '@/components/ui/Table';
 import { ApiError } from '@/lib/api';
 import { formatDate, weekdayPlural } from '@/lib/format';
 import { deleteDriver, getDrivers } from '@/lib/drivers';
@@ -143,8 +143,9 @@ function DriversPageContent() {
                 return (
                   <Tr key={driver._id}>
                     <Td>
-                      <Link href={`/conductores/${driver._id}`} className="group flex items-center gap-3">
-                        <Avatar name={driver.fullName} photo={driver.photo} size={36} />
+                      {/* Círculo de 56 px con 6 px de aire arriba y abajo, igual que el dashboard. */}
+                      <Link href={`/conductores/${driver._id}`} className="group -my-1.5 flex items-center gap-4">
+                        <Avatar name={driver.fullName} photo={driver.photo} size={56} />
                         <span>
                           <span className="block font-medium text-ink group-hover:text-plate">{driver.fullName}</span>
                           {status ? (
@@ -172,25 +173,28 @@ function DriversPageContent() {
               const status = paymentStatus[driver._id];
               const plate = plateByDriver[driver._id];
               return (
-                <MobileItem key={driver._id}>
-                  <div className="flex items-start justify-between gap-3">
-                    <Link href={`/conductores/${driver._id}`} className="flex min-w-0 items-center gap-3">
-                      <Avatar name={driver.fullName} photo={driver.photo} size={40} />
-                      <span className="min-w-0">
-                        <span className="block truncate font-medium text-ink">{driver.fullName}</span>
-                        <span className="text-[13px] text-ink-muted">Paga los {weekdayPlural(paymentDayLabel(driver.weekStartDay))}</span>
-                      </span>
-                    </Link>
-                    {status && <DriverStatusBadge status={status.status} />}
-                  </div>
-                  <div className="mt-3 flex items-center justify-between gap-3 border-t border-line pt-3">
-                    <div className="flex items-center gap-3 text-[13px] text-ink-secondary">
-                      {plate ? <Plate plate={plate} size="sm" /> : <span className="text-ink-muted">Sin vehículo</span>}
-                      <span className="tabular">{status?.lastPayment ? `Pagó ${formatDate(status.lastPayment.paymentDate)}` : 'Sin pagos'}</span>
+                // Círculo grande a la izquierda con un margen pequeño y el contenido al
+                // lado, igual que las tarjetas del dashboard.
+                <li key={driver._id} className="flex items-center gap-3.5 rounded-token-lg border border-line bg-surface p-2.5 pr-3 shadow-token-sm">
+                  <Link href={`/conductores/${driver._id}`} tabIndex={-1} aria-hidden className="shrink-0">
+                    <Avatar name={driver.fullName} photo={driver.photo} size={80} />
+                  </Link>
+                  <div className="min-w-0 flex-1 py-1">
+                    <div className="flex items-start justify-between gap-2">
+                      <Link href={`/conductores/${driver._id}`} className="block min-w-0 truncate font-medium text-ink hover:text-plate">
+                        {driver.fullName}
+                      </Link>
+                      {status && <DriverStatusBadge status={status.status} />}
                     </div>
-                    <RowActions id={driver._id} name={driver.fullName} onDelete={handleDelete} compact />
+                    <p className="mt-0.5 text-[12px] text-ink-muted tabular">
+                      Paga los {weekdayPlural(paymentDayLabel(driver.weekStartDay))} · {status?.lastPayment ? `pagó ${formatDate(status.lastPayment.paymentDate)}` : 'sin pagos'}
+                    </p>
+                    <div className="mt-2 flex items-center justify-between gap-2 border-t border-line pt-2">
+                      {plate ? <Plate plate={plate} size="sm" /> : <span className="text-[13px] text-ink-muted">Sin vehículo</span>}
+                      <RowActions id={driver._id} name={driver.fullName} onDelete={handleDelete} compact />
+                    </div>
                   </div>
-                </MobileItem>
+                </li>
               );
             })}
           </MobileList>
