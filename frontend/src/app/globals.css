@@ -118,6 +118,16 @@ body {
     @apply w-full rounded-token-md border border-line bg-surface px-3 py-2 text-sm text-ink shadow-token-sm transition-colors placeholder:text-ink-muted hover:border-line-strong focus:border-plate focus:outline-none focus:ring-2 focus:ring-plate/20 disabled:cursor-not-allowed disabled:bg-surface-sunken disabled:text-ink-muted;
   }
 
+  /* iOS Safari le da al selector de fecha un ancho mínimo propio y lo
+     centra: sin esto el campo se sale de su columna en el celular. */
+  .date-input {
+    @apply min-w-0 appearance-none;
+    min-height: 2.5rem;
+  }
+  .date-input::-webkit-date-and-time-value {
+    text-align: left;
+  }
+
   .file-input {
     @apply block w-full cursor-pointer rounded-token-md border border-dashed border-line-strong bg-surface text-sm text-ink-secondary file:mr-4 file:cursor-pointer file:rounded-token-sm file:border-0 file:bg-asphalt file:px-4 file:py-2 file:text-sm file:font-medium file:text-white hover:border-plate hover:file:bg-asphalt-raised focus:outline-none;
   }

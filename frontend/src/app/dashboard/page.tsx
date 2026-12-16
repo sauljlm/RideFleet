@@ -1,18 +1,19 @@
 'use client';
 
 import { ArrowDownRight, ArrowRight, ArrowUpRight, CalendarRange, CarFront, CheckCircle2, Users, Wrench } from 'lucide-react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { FormEvent, useEffect, useState, type ReactNode } from 'react';
+import { CarPreview } from '@/components/car3d/CarPreview';
 import { AuthGuard } from '@/components/AuthGuard';
-import { PhotoThumbnail } from '@/components/PhotoThumbnail';
-import { Avatar } from '@/components/ui/Avatar';
 import { Badge, type Tone } from '@/components/ui/Badge';
 import { Button, ButtonLink } from '@/components/ui/Button';
 import { Section } from '@/components/ui/Card';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Plate } from '@/components/ui/Plate';
 import { EmptyState, ErrorText, LoadingRows, Skeleton } from '@/components/ui/States';
-import { MobileItem, MobileList, TBody, THead, Table, Td, Th, Tr } from '@/components/ui/Table';
+import { MobileList, TBody, THead, Table, Td, Th, Tr } from '@/components/ui/Table';
+import { cn } from '@/components/ui/cn';
 import { ApiError } from '@/lib/api';
 import {
   getDashboardSummary,
@@ -53,10 +54,6 @@ const DRIVER_STATUS_TONES: Record<DriverStatusLabel, Tone> = {
 // derivaba aquí, con una segunda definición de "atrasado" que dependía de
 // `pendingBalance` -el saldo del último pago registrado-, así que una semana
 // sin registrar no producía atraso alguno.
-
-function firstName(fullName: string): string {
-  return fullName.split(' ')[0];
-}
 
 function paymentDayLabel(dueDateIso: string): string {
   return WEEKDAY_LABELS[new Date(dueDateIso).getUTCDay()];
@@ -101,10 +98,15 @@ function formatDueLabel(value: string): string {
   const diffDays = Math.round(
     (dueDay - todayInCostaRica().getTime()) / 86400000,
   );
-  if (diffDays < 0) return `Venció el ${formatDate(value)}`;
+  // Dentro de la semana el día dice más que la fecha: "Vence el Jueves" se
+  // entiende sin hacer cuentas. Más lejos, el nombre del día sería ambiguo.
+  const weekday = WEEKDAY_LABELS[due.getUTCDay()];
   if (diffDays === 0) return 'Vence hoy';
   if (diffDays === 1) return 'Vence mañana';
-  return `Vence el ${formatDate(value)}`;
+  if (diffDays === -1) return 'Venció ayer';
+  if (diffDays > 1 && diffDays < 7) return `Vence el ${weekday}`;
+  if (diffDays < -1 && diffDays > -7) return `Venció el ${weekday}`;
+  return diffDays < 0 ? `Venció el ${formatDate(value)}` : `Vence el ${formatDate(value)}`;
 }
 
 // Fecha local (no UTC): con toISOString, en la tarde-noche de México ya
@@ -390,7 +392,7 @@ function DashboardContent() {
                   {upcomingPayments.map((status) => (
                     <Tr key={status.driverId}>
                       <Td>
-                        <DriverLink id={status.driverId} name={status.fullName} photo={status.photo} edit />
+                        <DriverCell status={status} edit />
                       </Td>
                       <Td>
                         <DueBadge status={status} />
@@ -404,17 +406,15 @@ function DashboardContent() {
               </Table>
               <MobileList className="md:hidden">
                 {upcomingPayments.map((status) => (
-                  <MobileItem key={status.driverId}>
-                    <div className="flex items-center justify-between gap-3">
-                      <DriverLink id={status.driverId} name={status.fullName} photo={status.photo} edit />
-                      <span className="font-display text-xl font-semibold tabular">
-                        {formatCRC(status.status === 'atraso' ? status.overdueAmount : status.dueSoonAmount)}
-                      </span>
-                    </div>
-                    <div className="mt-3">
+                  <MediaCard key={status.driverId} href={`/conductores/${status.driverId}/editar`} media={<DriverMedia name={status.fullName} photo={status.photo} />}>
+                    <DriverName id={status.driverId} name={status.fullName} edit />
+                    <p className="mt-1 font-display text-2xl font-semibold leading-none tabular">
+                      {formatCRC(status.status === 'atraso' ? status.overdueAmount : status.dueSoonAmount)}
+                    </p>
+                    <div className="mt-2.5">
                       <DueBadge status={status} />
                     </div>
-                  </MobileItem>
+                  </MediaCard>
                 ))}
               </MobileList>
             </>
@@ -445,7 +445,7 @@ function DashboardContent() {
                   {sortedDriverStatuses.map((status) => (
                     <Tr key={status.driverId}>
                       <Td>
-                        <DriverLink id={status.driverId} name={status.fullName} photo={status.photo} />
+                        <DriverCell status={status} />
                       </Td>
                       <Td>
                         <PaymentDay status={status} />
@@ -465,19 +465,19 @@ function DashboardContent() {
               </Table>
               <MobileList className="md:hidden">
                 {sortedDriverStatuses.map((status) => (
-                  <MobileItem key={status.driverId}>
-                    <div className="flex items-center justify-between gap-3">
-                      <DriverLink id={status.driverId} name={status.fullName} photo={status.photo} />
+                  <MediaCard key={status.driverId} href={`/conductores/${status.driverId}`} media={<DriverMedia name={status.fullName} photo={status.photo} />}>
+                    <div className="flex items-start justify-between gap-2">
+                      <DriverName id={status.driverId} name={status.fullName} />
                       <Badge tone={DRIVER_STATUS_TONES[status.status]}>{DRIVER_STATUS_LABELS[status.status]}</Badge>
                     </div>
-                    <dl className="mt-3 grid grid-cols-3 gap-3 text-sm">
+                    <p className="mt-0.5 text-[12px] text-ink-muted tabular">
+                      Último pago {status.lastPayment ? formatDate(status.lastPayment.paymentDate) : '—'}
+                    </p>
+                    <dl className="mt-2.5 grid grid-cols-2 gap-3 text-sm">
                       <MiniStat label="Día de pago"><PaymentDay status={status} /></MiniStat>
-                      <MiniStat label="Último pago">
-                        <span className="tabular">{status.lastPayment ? formatDate(status.lastPayment.paymentDate) : '—'}</span>
-                      </MiniStat>
                       <MiniStat label="Deuda"><Debt status={status} /></MiniStat>
                     </dl>
-                  </MobileItem>
+                  </MediaCard>
                 ))}
               </MobileList>
             </>
@@ -508,7 +508,7 @@ function DashboardContent() {
                   {alerts.map((alert) => (
                     <Tr key={alert.vehicleId}>
                       <Td>
-                        <VehicleLink id={alert.vehicleId} brand={alert.brand} model={alert.model} plate={alert.plate} photo={alert.photo} />
+                        <VehicleCell id={alert.vehicleId} brand={alert.brand} model={alert.model} plate={alert.plate} color={alert.color} />
                       </Td>
                       <Td align="right" className="tabular">{alert.currentMileage.toLocaleString('es-CR')} km</Td>
                       <Td className="text-ink-secondary tabular">
@@ -524,9 +524,9 @@ function DashboardContent() {
               </Table>
               <MobileList className="md:hidden">
                 {alerts.map((alert) => (
-                  <MobileItem key={alert.vehicleId}>
-                    <div className="flex items-start justify-between gap-3">
-                      <VehicleLink id={alert.vehicleId} brand={alert.brand} model={alert.model} plate={alert.plate} photo={alert.photo} />
+                  <MediaCard key={alert.vehicleId} href={`/vehiculos/${alert.vehicleId}/editar`} wide media={<CarPreview brand={alert.brand} model={alert.model} color={alert.color} variant="tile" className="h-full w-full" />}>
+                    <div className="flex items-start justify-between gap-2">
+                      <VehicleName id={alert.vehicleId} brand={alert.brand} model={alert.model} plate={alert.plate} />
                       <Badge tone={alert.status === 'vencido' ? 'overdue' : 'partial'}>{MAINTENANCE_ALERT_LABELS[alert.status]}</Badge>
                     </div>
                     <dl className="mt-3 grid grid-cols-2 gap-3 text-sm">
@@ -537,7 +537,7 @@ function DashboardContent() {
                         <span className="tabular">{alert.currentMileage.toLocaleString('es-CR')} km</span>
                       </MiniStat>
                     </dl>
-                  </MobileItem>
+                  </MediaCard>
                 ))}
               </MobileList>
             </>
@@ -545,23 +545,24 @@ function DashboardContent() {
         </Section>
 
         <Section title="Rentabilidad por vehículo" description="Ingresos cobrados menos costos de mantenimiento en el periodo">
-          {/* Fechas angostas para que "Desde" y "Hasta" quepan lado a lado
-              incluso en móvil, una en cada extremo; ahí el botón baja a su
-              propia fila. */}
+          {/* Celular: dos columnas iguales que se reparten el ancho de la
+              tarjeta, y el botón en su propia fila. Un ancho fijo por campo se
+              salía de la tarjeta: el selector de fecha nativo de iOS tiene un
+              ancho mínimo propio mayor que el campo. Escritorio: en línea. */}
           <form
             onSubmit={handleProfitabilitySubmit}
-            className="flex flex-wrap items-end justify-between gap-3 rounded-token-lg border border-line bg-surface p-3 shadow-token-sm sm:justify-start"
+            className="grid grid-cols-2 gap-3 rounded-token-lg border border-line bg-surface p-3 shadow-token-sm sm:flex sm:items-end"
           >
-            <CalendarRange aria-hidden className="mb-2.5 hidden h-5 w-5 text-ink-muted sm:block" />
-            <label className="block w-36 shrink-0 text-[12px] font-medium uppercase tracking-wide text-ink-muted">
+            <CalendarRange aria-hidden className="mb-2.5 hidden h-5 w-5 shrink-0 text-ink-muted sm:block" />
+            <label className="block min-w-0 text-[12px] font-medium uppercase tracking-wide text-ink-muted sm:w-40">
               Desde
-              <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="input mt-1 min-w-0 px-2 normal-case tracking-normal" />
+              <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="input date-input mt-1 px-2 normal-case tracking-normal" />
             </label>
-            <label className="block w-36 shrink-0 text-[12px] font-medium uppercase tracking-wide text-ink-muted">
+            <label className="block min-w-0 text-[12px] font-medium uppercase tracking-wide text-ink-muted sm:w-40">
               Hasta
-              <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="input mt-1 min-w-0 px-2 normal-case tracking-normal" />
+              <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="input date-input mt-1 px-2 normal-case tracking-normal" />
             </label>
-            <Button type="submit" className="w-full sm:w-auto">Consultar</Button>
+            <Button type="submit" className="col-span-2 sm:w-auto">Consultar</Button>
           </form>
 
           {profitabilityLoading && <LoadingRows rows={3} />}
@@ -586,7 +587,7 @@ function DashboardContent() {
                   {profitability.map((row) => (
                     <Tr key={row.vehicleId}>
                       <Td>
-                        <VehicleLink id={row.vehicleId} brand={row.brand} model={row.model} plate={row.plate} photo={row.photo} />
+                        <VehicleCell id={row.vehicleId} brand={row.brand} model={row.model} plate={row.plate} color={row.color} />
                       </Td>
                       <Td align="right"><Profit value={row.profit} /></Td>
                       <Td align="right" className="tabular">{formatCRC(row.totalRevenue)}</Td>
@@ -597,16 +598,16 @@ function DashboardContent() {
               </Table>
               <MobileList className="md:hidden">
                 {profitability.map((row) => (
-                  <MobileItem key={row.vehicleId}>
-                    <div className="flex items-start justify-between gap-3">
-                      <VehicleLink id={row.vehicleId} brand={row.brand} model={row.model} plate={row.plate} photo={row.photo} />
+                  <MediaCard key={row.vehicleId} href={`/vehiculos/${row.vehicleId}/editar`} wide media={<CarPreview brand={row.brand} model={row.model} color={row.color} variant="tile" className="h-full w-full" />}>
+                    <VehicleName id={row.vehicleId} brand={row.brand} model={row.model} plate={row.plate} />
+                    <div className="mt-2">
                       <Profit value={row.profit} />
                     </div>
-                    <dl className="mt-3 grid grid-cols-2 gap-3 text-sm">
+                    <dl className="mt-2 grid grid-cols-2 gap-3 text-sm">
                       <MiniStat label="Ingresos"><span className="tabular">{formatCRC(row.totalRevenue)}</span></MiniStat>
-                      <MiniStat label="Mantenimiento"><span className="tabular">{formatCRC(row.totalMaintenanceCost)}</span></MiniStat>
+                      <MiniStat label="Mantenim."><span className="tabular">{formatCRC(row.totalMaintenanceCost)}</span></MiniStat>
                     </dl>
-                  </MobileItem>
+                  </MediaCard>
                 ))}
               </MobileList>
             </>
@@ -640,29 +641,97 @@ function MiniStat({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-function DriverLink({ id, name, photo, edit = false }: { id: string; name: string; photo: string | null; edit?: boolean }) {
+/*
+ * La foto del conductor y el carro ocupan todo el alto de la fila (tabla) o
+ * de la tarjeta (celular), pegados al borde izquierdo como una portada; el
+ * contenido va al lado. La imagen repite el enlace del nombre, pero fuera
+ * del orden de tabulación y oculta a lectores: el nombre ya es el enlace.
+ */
+const ROW_MEDIA = 'h-[72px]';
+
+function initialsOf(name: string): string {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]?.toUpperCase())
+    .join('');
+}
+
+function DriverMedia({ name, photo, className }: { name: string; photo: string | null; className?: string }) {
   return (
-    <Link href={edit ? `/conductores/${id}/editar` : `/conductores/${id}`} className="group flex min-w-0 items-center gap-3">
-      <Avatar name={name} photo={photo} size={36} />
-      <span className="truncate font-medium text-ink group-hover:text-plate">
-        <span className="sm:hidden">{firstName(name)}</span>
-        <span className="hidden sm:inline">{name}</span>
-      </span>
+    <span className={cn('relative flex h-full w-full items-center justify-center overflow-hidden bg-asphalt', className)}>
+      {photo ? (
+        <Image src={photo} alt="" fill sizes="96px" className="object-cover" />
+      ) : (
+        <span className="font-display text-2xl font-semibold tracking-wide text-asphalt-ink">{initialsOf(name)}</span>
+      )}
+    </span>
+  );
+}
+
+function DriverName({ id, name, edit = false }: { id: string; name: string; edit?: boolean }) {
+  return (
+    <Link href={edit ? `/conductores/${id}/editar` : `/conductores/${id}`} className="block min-w-0 truncate font-medium text-ink hover:text-plate">
+      {name}
     </Link>
   );
 }
 
-function VehicleLink({ id, brand, model, plate, photo }: { id: string; brand: string; model: string; plate: string; photo: string | null }) {
+function VehicleName({ id, brand, model, plate }: { id: string; brand: string; model: string; plate: string }) {
   return (
-    <Link href={`/vehiculos/${id}/editar`} className="group flex min-w-0 items-center gap-3">
-      {photo ? <PhotoThumbnail src={photo} alt={`${brand} ${model}`} size={40} /> : null}
-      <span className="min-w-0">
-        <span className="block truncate font-medium text-ink group-hover:text-plate">
-          {brand} {model}
-        </span>
-        <Plate plate={plate} size="sm" className="mt-1" />
-      </span>
-    </Link>
+    <div className="min-w-0">
+      <Link href={`/vehiculos/${id}/editar`} className="block truncate font-medium text-ink hover:text-plate">
+        {brand} {model}
+      </Link>
+      <Plate plate={plate} size="sm" className="mt-1" />
+    </div>
+  );
+}
+
+/** Celda de tabla con la imagen a todo el alto de la fila, sin el relleno de la celda. */
+function MediaRow({ href, media, mediaClass, children }: { href: string; media: ReactNode; mediaClass: string; children: ReactNode }) {
+  return (
+    <div className="-my-3 -ml-4 flex items-center gap-4">
+      <Link href={href} tabIndex={-1} aria-hidden className={cn('block shrink-0 overflow-hidden', ROW_MEDIA, mediaClass)}>
+        {media}
+      </Link>
+      <div className="min-w-0 py-2">{children}</div>
+    </div>
+  );
+}
+
+function DriverCell({ status, edit = false }: { status: DriverPaymentStatus; edit?: boolean }) {
+  const href = edit ? `/conductores/${status.driverId}/editar` : `/conductores/${status.driverId}`;
+  return (
+    <MediaRow href={href} mediaClass="w-[72px]" media={<DriverMedia name={status.fullName} photo={status.photo} />}>
+      <DriverName id={status.driverId} name={status.fullName} edit={edit} />
+      <p className="text-[13px] text-ink-muted tabular">{formatCRC(status.weeklyAmount)} por semana</p>
+    </MediaRow>
+  );
+}
+
+function VehicleCell({ id, brand, model, plate, color }: { id: string; brand: string; model: string; plate: string; color: string }) {
+  return (
+    <MediaRow
+      href={`/vehiculos/${id}/editar`}
+      mediaClass="w-[116px]"
+      media={<CarPreview brand={brand} model={model} color={color} variant="thumb" className="h-full w-full" />}
+    >
+      <VehicleName id={id} brand={brand} model={model} plate={plate} />
+    </MediaRow>
+  );
+}
+
+/** Tarjeta del celular: portada a todo el alto a la izquierda, contenido a la derecha. */
+function MediaCard({ href, media, wide = false, children }: { href: string; media: ReactNode; wide?: boolean; children: ReactNode }) {
+  return (
+    <li className="flex min-h-[112px] overflow-hidden rounded-token-lg border border-line bg-surface shadow-token-sm">
+      <Link href={href} tabIndex={-1} aria-hidden className={cn('relative block shrink-0 self-stretch', wide ? 'w-[116px]' : 'w-[96px]')}>
+        {media}
+      </Link>
+      <div className="min-w-0 flex-1 p-3.5">{children}</div>
+    </li>
   );
 }
 

@@ -37,6 +37,8 @@ export interface MaintenanceAlert {
   brand: string;
   model: string;
   plate: string;
+  /** Para la ilustración 3D del vehículo. */
+  color: string;
   photo: string | null;
   currentMileage: number;
   lastPreventiveMileage: number;
@@ -50,6 +52,8 @@ export interface VehicleProfitability {
   brand: string;
   model: string;
   plate: string;
+  /** Para la ilustración 3D del vehículo. */
+  color: string;
   photo: string | null;
   totalRevenue: number;
   totalMaintenanceCost: number;
@@ -71,6 +75,8 @@ export interface VehicleStatistics {
   brand: string;
   model: string;
   plate: string;
+  /** Para la ilustración 3D del vehículo. */
+  color: string;
   photo: string | null;
   status: VehicleStatus;
   totalRevenue: number;
@@ -302,6 +308,7 @@ export class DashboardService {
         brand: vehicle.brand,
         model: vehicle.model,
         plate: vehicle.plate,
+        color: vehicle.color,
         photo: vehicle.photos[0] ?? null,
         currentMileage: vehicle.currentMileage,
         lastPreventiveMileage: last.lastMileageAtService,
@@ -397,6 +404,7 @@ export class DashboardService {
           brand: vehicle.brand,
           model: vehicle.model,
           plate: vehicle.plate,
+          color: vehicle.color,
           photo: vehicle.photos[0] ?? null,
           totalRevenue,
           totalMaintenanceCost,
@@ -597,6 +605,7 @@ export class DashboardService {
           brand: vehicle.brand,
           model: vehicle.model,
           plate: vehicle.plate,
+          color: vehicle.color,
           photo: vehicle.photos[0] ?? null,
           status: vehicle.status,
           totalRevenue: vehicleRevenue,
